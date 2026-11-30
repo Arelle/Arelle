@@ -370,7 +370,6 @@ module = [
     'arelle.plugin.SECCorrespondenceLoader',
     'arelle.plugin.TDnetLoader',
     'arelle.plugin.UKCompaniesHouseLoader',
-    'arelle.plugin.formulaSaver',
     'arelle.plugin.inlineXbrlDocumentSet',
     'arelle.plugin.internet.proxyNTLM',
     'arelle.plugin.internet.proxyNTLM.HTTPNtlmAuthHandler',

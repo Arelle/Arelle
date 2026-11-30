@@ -347,7 +347,7 @@ def parentId(
 
 def hasChild(
     element: ModelObject,
-    childNamespaceURI: str,
+    childNamespaceURI: str | tuple[str, ...] | None,
     childLocalNames: str | tuple[str, ...]
 ) -> bool:
     result = children(element, childNamespaceURI, childLocalNames)

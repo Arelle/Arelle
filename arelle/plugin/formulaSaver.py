@@ -13,15 +13,21 @@ To run from command line, loading formula linkbase and saving formula syntax fil
     --save-xbrl-formula {formula syntax output file.xf}
 
 """
+from __future__ import annotations
+
+import datetime
+import os
+from typing import TYPE_CHECKING, Any
+
 from arelle.ViewUtilFormulae import rootFormulaObjects, formulaObjSortKey
 from arelle.ModelFormulaObject import (ModelValueAssertion, ModelExistenceAssertion, ModelConsistencyAssertion,
                                        ModelAssertionSet,
                                        ModelFactVariable, ModelGeneralVariable, ModelFormula, ModelParameter,
                                        ModelFilter, ModelConceptName, ModelConceptPeriodType, ModelConceptBalance,
-                                       ModelConceptCustomAttribute, ModelConceptDataType, ModelConceptSubstitutionGroup,
+                                       ModelConceptDataType, ModelConceptSubstitutionGroup,
                                        ModelTestFilter, ModelGeneral, ModelGeneralMeasures, ModelInstantDuration,
                                        ModelDateTimeFilter, ModelSingleMeasure, ModelExplicitDimension, ModelTypedDimension,
-                                       ModelEntitySpecificIdentifier, ModelEntityScheme, ModelEntityRegexpScheme,
+                                       ModelEntityIdentifier, ModelEntitySpecificIdentifier, ModelEntityScheme, ModelEntityRegexpScheme,
                                        ModelEntityRegexpIdentifier, ModelMatchFilter, ModelRelativeFilter,
                                        ModelAncestorFilter, ModelParentFilter, ModelSiblingFilter, ModelNilFilter,
                                        ModelAspectCover, ModelConceptRelation,
@@ -30,42 +36,61 @@ from arelle.ModelFormulaObject import (ModelValueAssertion, ModelExistenceAssert
                                        ModelAndFilter, ModelOrFilter, ModelMessage, ModelAssertionSeverity)
 from arelle import XbrlConst, XmlUtil
 from arelle.formula import XPathParser
+from arelle.ModelObject import ModelObject
+from arelle.ModelValue import qname
+from arelle.typing import TypeGetText
 from arelle.Version import authorLabel, copyrightLabel
-import os, datetime
+
+if TYPE_CHECKING:
+    from optparse import OptionParser
+    from tkinter import Menu
+
+    from arelle.Cntlr import Cntlr
+    from arelle.CntlrCmdLine import CntlrCmdLine
+    from arelle.CntlrWinMain import CntlrWinMain
+    from arelle.ModelDtsObject import ModelRelationship
+    from arelle.ModelXbrl import ModelXbrl
+    from arelle.RuntimeOptions import RuntimeOptions
+
+_: TypeGetText
+
 
 class NotExportable(Exception):
-    def __init__(self, message):
+    def __init__(self, message: str) -> None:
         self.message = message
 
-def kebabCase(name):
+
+def kebabCase(name: str) -> str:
     return "".join("-" + c.lower() if c.isupper() else c for c in name)
 
-def strQuote(s):
+
+def strQuote(s: str) -> str:
     return '"' + s.replace('"', '""') + '"'
 
+
 class GenerateXbrlFormula:
-    def __init__(self, cntlr, modelXbrl, xfFile):
+    def __init__(self, cntlr: Cntlr, modelXbrl: ModelXbrl, xfFile: str) -> None:
         self.modelXbrl = modelXbrl
         self.xfFile = xfFile
-        self.xfLines = []
-        self.xmlns = {}
-        self.eltTypeCount = {}
-        self.nextIdDupNbr = {}
+        self.xfLines: list[str] = []
+        self.xmlns: dict[str, str | None] = {}
+        self.eltTypeCount: dict[str, int] = {}
+        self.nextIdDupNbr: dict[str, int] = {}
 
         cntlr.showStatus(_("Initializing Formula Grammar"))
         XPathParser.initializeParser(cntlr.modelManager)
-        cntlr.showStatus(None)
+        cntlr.showStatus("")
 
         for cfQnameArity in sorted(qnameArity
                                    for qnameArity in self.modelXbrl.modelCustomFunctionSignatures.keys()
-                                   if isinstance(qnameArity, (tuple,list))):
+                                   if isinstance(qnameArity, (tuple, list))):
             cfObject = self.modelXbrl.modelCustomFunctionSignatures[cfQnameArity]
             self.doObject(cfObject, None, "", set())
 
-        rootObjects = rootFormulaObjects(self) # sets var sets up
+        rootObjects = rootFormulaObjects(self)  # sets var sets up
 
         # put parameters at root regardless of whether linked to
-        for qn, param in sorted(self.modelXbrl.qnameParameters.items(), key=lambda i:i[0]):
+        for qn, param in sorted(self.modelXbrl.qnameParameters.items(), key=lambda i: i[0]):
             self.doObject(param, None, "", set())
 
         for rootObject in sorted(rootObjects, key=formulaObjSortKey):
@@ -80,7 +105,9 @@ class GenerateXbrlFormula:
         self.xfLines.insert(0, "Version 1.0;")
 
         self.xfLines.insert(0, "")
-        self.xfLines.insert(0, "(: Generated from {} by Arelle on {} :)".format(self.modelXbrl.modelDocument.basename, XmlUtil.dateunionValue(datetime.datetime.now())))
+        modelDocument = self.modelXbrl.modelDocument
+        assert modelDocument is not None
+        self.xfLines.insert(0, "(: Generated from {} by Arelle on {} :)".format(modelDocument.basename, XmlUtil.dateunionValue(datetime.datetime.now())))
 
         with open(xfFile, "w", encoding="utf-8") as fh:
             fh.write("\n".join(self.xfLines))
@@ -88,30 +115,36 @@ class GenerateXbrlFormula:
         self.modelXbrl.info("info", "saved formula file %(file)s", file=xfFile)
 
     @property
-    def xf(self):
-        return xfLines[-1]
+    def xf(self) -> str:
+        return self.xfLines[-1]
 
     @xf.setter
-    def xf(self, line):
+    def xf(self, line: str) -> None:
         self.xfLines.append(line)
 
-    def objectId(self, fObj, elementType):
+    def objectId(self, fObj: ModelObject, elementType: str) -> str:
         eltNbr = self.eltTypeCount[elementType] = self.eltTypeCount.get(elementType, 0) + 1
         _id = fObj.id
         if _id:
-            idDupNbr = self.nextIdDupNbr.get(_id,"")
+            idDupNbr = self.nextIdDupNbr.get(_id, 0)
             self.nextIdDupNbr[_id] = (idDupNbr or 1) + 1
-            _id = "{}{}".format(_id, idDupNbr)
+            _id = "{}{}".format(_id, idDupNbr or "")
         else:
             _id = "{}{}".format(elementType, eltNbr)
         return _id
 
-    def doObject(self, fObj, fromRel, pIndent, visited):
+    def doObject(
+            self,
+            fObj: ModelObject | None,
+            fromRel: ModelRelationship | None,
+            pIndent: str,
+            visited: set[ModelObject],
+    ) -> None:
         if fObj is None:
             return
         cIndent = pIndent + "   "
         if isinstance(fObj, ModelAssertionSet):
-            self.xf = "{}assertion-set {} {{".format(pIndent,  self.objectId(fObj, "assertionSet"))
+            self.xf = "{}assertion-set {} {{".format(pIndent, self.objectId(fObj, "assertionSet"))
             for modelRel in self.modelXbrl.relationshipSet(XbrlConst.assertionSet).fromModelObject(fObj):
                 self.doObject(modelRel.toModelObject, modelRel, cIndent, visited)
             self.xf = "{}}};".format(pIndent)
@@ -170,8 +203,8 @@ class GenerateXbrlFormula:
             self.xf = "{}}};".format(pIndent)
         elif isinstance(fObj, ModelFactVariable) and fromRel is not None:
             self.xf = "{}variable ${} {{".format(pIndent, fromRel.variableQname)
-            if fromRel.variableQname.prefix:
-                self.xmlns[fromRel.variableQname.prefix] = fromRel.variableQname.namespaceURI
+            if fromRel.variableQname.prefix:  # type: ignore[union-attr]
+                self.xmlns[fromRel.variableQname.prefix] = fromRel.variableQname.namespaceURI  # type: ignore[union-attr]
             if fObj.bindAsSequence == "true":
                 self.xf = "{}as-sequence".format(cIndent)
             if fObj.nils == "true":
@@ -185,20 +218,20 @@ class GenerateXbrlFormula:
             self.xf = "{}}};".format(pIndent)
         elif isinstance(fObj, ModelGeneralVariable) and fromRel is not None:
             self.xf = "{}variable ${} {{".format(pIndent, fromRel.variableQname)
-            if fromRel.variableQname.prefix:
-                self.xmlns[fromRel.variableQname.prefix] = fromRel.variableQname.namespaceURI
+            if fromRel.variableQname.prefix:  # type: ignore[union-attr]
+                self.xmlns[fromRel.variableQname.prefix] = fromRel.variableQname.namespaceURI  # type: ignore[union-attr]
             if fObj.bindAsSequence:
                 self.xf = "{}as-sequence".format(cIndent)
             self.xf = "{}select {{{}}}".format(cIndent, fObj.select)
         elif isinstance(fObj, ModelParameter):
             if fromRel is not None:
                 # parameter is referenced by a different QName on arc
-                if fromRel.variableQname.prefix:
-                    self.xmlns[fromRel.variableQname.prefix] = fromRel.variableQname.namespaceURI
+                if fromRel.variableQname.prefix:  # type: ignore[union-attr]
+                    self.xmlns[fromRel.variableQname.prefix] = fromRel.variableQname.namespaceURI  # type: ignore[union-attr]
                 self.xf = "{}parameter ${} references ${};".format(pIndent, fromRel.variableQname, fObj.parameterQname)
-            else: # root level parameter
-                if fObj.parameterQname.prefix:
-                    self.xmlns[fObj.parameterQname.prefix] = fObj.parameterQname.namespaceURI
+            else:  # root level parameter
+                if fObj.parameterQname.prefix:  # type: ignore[union-attr]
+                    self.xmlns[fObj.parameterQname.prefix] = fObj.parameterQname.namespaceURI  # type: ignore[union-attr]
                 self.xf = "{}parameter {} {{".format(pIndent, fObj.parameterQname)
                 if fObj.isRequired:
                     self.xf = "{}required".format(cIndent)
@@ -209,6 +242,7 @@ class GenerateXbrlFormula:
                         self.xmlns[fObj.asType.prefix] = fObj.asType.namespaceURI
                 self.xf = "{}}};".format(pIndent)
         elif isinstance(fObj, ModelFilter):
+            assert fromRel is not None
             if fromRel.isComplemented:
                 self.xf = "{}not".format(pIndent)
             if not fromRel.isCovered and fromRel.localName == "variableFilterArc":
@@ -216,14 +250,14 @@ class GenerateXbrlFormula:
             if isinstance(fObj, ModelConceptName):
                 if len(fObj.conceptQnames) == 1 and not fObj.qnameExpressions:
                     qn = next(iter(fObj.conceptQnames))
-                    self.xmlns[qn.prefix] = qn.namespaceURI
+                    self.xmlns[qn.prefix] = qn.namespaceURI  # type: ignore[union-attr,index]
                     self.xf = "{}concept-name {};".format(pIndent, qn)
                 elif len(fObj.qnameExpressions) == 1 and not fObj.conceptQnames:
                     self.xf = "{}concept-name {{{}}};".format(pIndent, fObj.qnameExpressions[0])
                 else:
                     self.xf = "{}concept-name".format(pIndent)
                     for qn in fObj.conceptQnames:
-                        self.xmlns[qn.prefix] = qn.namespaceURI
+                        self.xmlns[qn.prefix] = qn.namespaceURI  # type: ignore[union-attr,index]
                         self.xf = "{}   {}".format(pIndent, qn)
                     for qnExpr in fObj.qnameExpressions:
                         self.xf = "{}   {}".format(pIndent, qnExpr)
@@ -242,19 +276,19 @@ class GenerateXbrlFormula:
                     members.append("member")
                     member = XmlUtil.childText(memberElt, XbrlConst.df, "qname")
                     if member:
-                        member = str(member) # qname, must coerce to string
+                        member = str(member)  # qname, must coerce to string
                     else:
                         member = XmlUtil.childText(memberElt, XbrlConst.df, "qnameExpression")
                         if member:
                             member = "{{{}}}".format(member)
                         else:
-                            member = "$" + XmlUtil.childText(memberElt, XbrlConst.df, "variable")
+                            member = "$" + XmlUtil.childText(memberElt, XbrlConst.df, "variable")  # type: ignore[operator]
                     members.append(member)
                     linkrole = XmlUtil.childText(memberElt, XbrlConst.df, "linkrole")
                     if linkrole:
                         members.append("linkrole")
                         members.append('"{}"'.format(linkrole))
-                    arcrole = XmlUtil.childText(memberElt, XbrlConst.df, "arcrole")
+                    arcrole = XmlUtil.childText(memberElt, XbrlConst.df, "arcrole")  # type: ignore[assignment]
                     if arcrole:
                         members.append("arcrole")
                         members.append('"{}"'.format(arcrole))
@@ -265,7 +299,7 @@ class GenerateXbrlFormula:
                 self.xf = "{}explicit-dimension {} {};".format(pIndent,
                                                               fObj.dimQname or ("{{{}}}".format(fObj.dimQnameExpression) if fObj.dimQnameExpression else ""),
                                                               " ".join(members))
-            elif isinstance(fObj, ModelTypedDimension): # this is a ModelTestFilter not same as genera/unit/period
+            elif isinstance(fObj, ModelTypedDimension):  # this is a ModelTestFilter not same as genera/unit/period
                 self.xf = "{}typed-dimension {} {};".format(pIndent,
                                                            fObj.dimQname or ("{{{}}}".format(fObj.dimQnameExpression) if fObj.dimQnameExpression else ""),
                                                            " {{{}}}".format(fObj.test) if fObj.test else "")
@@ -274,7 +308,7 @@ class GenerateXbrlFormula:
                                                 "general" if isinstance(fObj, ModelGeneral) else
                                                 "unit-general-measures" if isinstance(fObj, ModelGeneralMeasures) else
                                                 "period" if isinstance(fObj, ModelPeriod) else
-                                                "entity-identifier" if isinstance(fObj, ModelIdentifier) else None,
+                                                "entity-identifier" if isinstance(fObj, ModelEntityIdentifier) else None,
                                                 fObj.test)
             elif isinstance(fObj, ModelDateTimeFilter):
                 self.xf = "{}{} {{{}}}{};".format(pIndent, kebabCase(fObj.localName), fObj.date,
@@ -313,19 +347,18 @@ class GenerateXbrlFormula:
                 for aspectElt in XmlUtil.children(fObj, XbrlConst.acf, "aspect"):
                     aspects.append(XmlUtil.text(aspectElt))
                 for dimElt in XmlUtil.descendants(fObj, XbrlConst.acf, ("qname", "qnameExpression")):
-                    dimAspect = qname( dimElt, XmlUtil.text(dimElt) )
-                    aspects.append("exclude-dimension" if dimElt.getparent().localName == "excludeDimension" else "dimension")
-                    if dimElt.localName == "qname":
-                        aspects.append(str(qname( dimElt, XmlUtil.text(dimElt) )))
+                    aspects.append("exclude-dimension" if dimElt.getparent().localName == "excludeDimension" else "dimension")  # type: ignore[union-attr]
+                    if dimElt.localName == "qname":  # type: ignore[union-attr]
+                        aspects.append(str(qname(dimElt, XmlUtil.text(dimElt))))
                     else:
                         aspects.append("{{{}}}".format(XmlUtil.text(dimElt)))
                 self.xf = "{}aspect-cover {};".format(pIndent, " ".join(aspects))
             elif isinstance(fObj, ModelConceptRelation):
-                conceptRelationTerms = []
+                conceptRelationTerms: list[str] = []
                 if fObj.sourceQname:
-                    conceptRelationTerms.append(fObj.sourceQname)
+                    conceptRelationTerms.append(str(fObj.sourceQname))
                 elif fObj.variable:
-                    conceptRelationTerms.append("$" + fObj.variable)
+                    conceptRelationTerms.append("$" + str(fObj.variable))
                 else:
                     conceptRelationTerms.append("{{{}}}".format(fObj.sourceQnameExpression))
                 if fObj.linkrole:
@@ -350,7 +383,7 @@ class GenerateXbrlFormula:
                     conceptRelationTerms.append("{{{}}}".format(fObj.test))
                 self.xf = "{}concept-relation {};".format(pIndent, " ".join(conceptRelationTerms))
             elif isinstance(fObj, (ModelAndFilter, ModelOrFilter)):
-                self.xf = "{}{} {{".format(pIndent, "and" if isinstance(fObj, ModelAndFilter)else "or")
+                self.xf = "{}{} {{".format(pIndent, "and" if isinstance(fObj, ModelAndFilter) else "or")
                 if fObj not in visited:
                     visited.add(fObj)
                     for modelRel in self.modelXbrl.relationshipSet(XbrlConst.booleanFilter).fromModelObject(fObj):
@@ -358,78 +391,86 @@ class GenerateXbrlFormula:
                     visited.remove(fObj)
                 self.xf = "{}}};".format(pIndent)
         elif isinstance(fObj, ModelMessage):
-            role = fObj.role
+            assert fromRel is not None
             self.xf = '{}{}{}{} "{}";'.format(
                 pIndent,
                 "satisfied-message" if fromRel.arcrole == XbrlConst.assertionSatisfiedMessage else "unsatisfied-message",
-                {XbrlConst.standardMessage : "", XbrlConst.terseMessage: "terse", XbrlConst.verboseMessage: "verbose"
-                 }.get(fObj.role, ""),
+                {XbrlConst.standardMessage: "", XbrlConst.terseMessage: "terse", XbrlConst.verboseMessage: "verbose"
+                 }.get(fObj.role, ""),  # type: ignore[arg-type]
                 " ({})".format(fObj.xmlLang) if fObj.xmlLang else "",
-                fObj.text.replace('"', '""'))
+                fObj.text.replace('"', '""'))  # type: ignore[union-attr]
         elif isinstance(fObj, ModelAssertionSeverity):
             self.xf = "{}{} {};".format(
                 pIndent,
                 "unsatisfied-severity",
                 fObj.level)
         elif isinstance(fObj, ModelCustomFunctionSignature):
-            hasImplememntation = False
+            hasImplementation = False
             if fObj not in visited:
                 visited.add(fObj)
                 for modelRel in self.modelXbrl.relationshipSet(XbrlConst.functionImplementation).fromModelObject(fObj):
-                    self.doObject(modelRel.toModelObject, modelRel, pIndent, visited) # note: use pIndent as parent doesn't show
+                    self.doObject(modelRel.toModelObject, modelRel, pIndent, visited)  # note: use pIndent as parent doesn't show
                     hasImplementation = True
                 visited.remove(fObj)
             if not hasImplementation:
-                self.xmlns[fObj.functionQname.prefix] = fObj.functionQname.namespaceURI
+                self.xmlns[fObj.functionQname.prefix] = fObj.functionQname.namespaceURI  # type: ignore[union-attr,index]
                 self.xf = "{}abstract-function {}({}) as {};".format(pIndent, fObj.name,
                                                                       ", ".join(str(t) for t in fObj.inputTypes),
                                                                       fObj.outputType)
         elif isinstance(fObj, ModelCustomFunctionImplementation):
+            assert fromRel is not None
             sigObj = fromRel.fromModelObject
-            self.xmlns[sigObj.functionQname.prefix] = sigObj.functionQname.namespaceURI
+            assert isinstance(sigObj, ModelCustomFunctionSignature)
+            self.xmlns[sigObj.functionQname.prefix] = sigObj.functionQname.namespaceURI  # type: ignore[union-attr,index]
             self.xf = "{}function {}({}) as {} {{".format(pIndent,
                                                           sigObj.name,
                                                           ", ".join("{} as {}".format(inputName, sigObj.inputTypes[i])
                                                                     for i, inputName in enumerate(fObj.inputNames)),
                                                           sigObj.outputType)
             for name, stepExpr in fObj.stepExpressions:
-                if "\n" not in stepExpr:
+                if stepExpr is not None and "\n" not in stepExpr:
                     self.xf = "{}step ${} {{{}}};".format(cIndent, name, stepExpr)
                 else:
                     self.xf = "{}step ${} {{".format(cIndent, name)
-                    for exprLine in stepExpr.split("\n"):
+                    for exprLine in stepExpr.split("\n"):  # type: ignore[union-attr]
                         self.xf = "{}   {}".format(cIndent, exprLine.lstrip())
                     self.xf = "{}}};".format(cIndent)
             self.xf = "{}return {{{}}};".format(cIndent, fObj.outputExpression)
             self.xf = "{}}};".format(pIndent)
-        elif fObj.getparent().tag == "{http://xbrl.org/2008/formula}aspects":
+        elif fObj.getparent().tag == "{http://xbrl.org/2008/formula}aspects":  # type: ignore[union-attr]
             # aspect rules
             arg = ""
             if fObj.localName == "concept":
                 if XmlUtil.hasChild(fObj, None, "qname"):
-                    arg += " " + XmlUtil.childText(fObj, None, "qname")
+                    arg += " " + XmlUtil.childText(fObj, None, "qname")  # type: ignore[operator]
                 elif XmlUtil.hasChild(fObj, None, "qnameExpression"):
-                    arg += " {" + XmlUtil.childText(fObj, None, "qnameExpression") + "}"
+                    arg += " {" + XmlUtil.childText(fObj, None, "qnameExpression") + "}"  # type: ignore[operator]
             elif fObj.localName == "entityIdentifier":
-                if fObj.get("scheme"): arg += " scheme {" + fObj.get("scheme") + "}"
-                if fObj.get("identifier"): arg += " identifier {" + fObj.get("identifier") + "}"
+                if scheme := fObj.get("scheme"):
+                    arg += " scheme {" + scheme + "}"
+                if identifier := fObj.get("identifier"):
+                    arg += " identifier {" + identifier + "}"
             elif fObj.localName == "period":
                 if XmlUtil.hasChild(fObj, None, "forever"):
                     arg += " forever"
                 if XmlUtil.hasChild(fObj, None, "instant"):
                     arg += " instant"
-                    attr = XmlUtil.childAttr(fObj, None, "instant", "value")
-                    if attr: arg += "{" + attr + "}"
+                    attr = XmlUtil.childAttr(fObj, None, "instant", "value")  # type: ignore[assignment]
+                    if attr:
+                        arg += "{" + attr + "}"
                 if XmlUtil.hasChild(fObj, None, "duration"):
                     arg += " duration"
-                    attr = XmlUtil.childAttr(fObj, None, "duration", "start")
-                    if attr: arg += " start {" + attr + "}"
-                    attr = XmlUtil.childAttr(fObj, None, "duration", "end")
-                    if attr: arg += " end {" + attr + "}"
+                    attr = XmlUtil.childAttr(fObj, None, "duration", "start")  # type: ignore[assignment]
+                    if attr:
+                        arg += " start {" + attr + "}"
+                    attr = XmlUtil.childAttr(fObj, None, "duration", "end")  # type: ignore[assignment]
+                    if attr:
+                        arg += " end {" + attr + "}"
             elif fObj.localName == "unit":
-                if fObj.get("augment") == "true": arg += " augment"
+                if fObj.get("augment") == "true":
+                    arg += " augment"
             if fObj.localName in ("explicitDimension", "typedDimension"):
-                arg += " dimension " + fObj.get("dimension")
+                arg += " dimension " + fObj.get("dimension")  # type: ignore[operator]
             if fObj.localName in ("concept", "entityIdentifier", "period"):
                 arg += ";"
             else:
@@ -438,24 +479,26 @@ class GenerateXbrlFormula:
             if fObj.localName == "unit":
                 for elt in fObj.iterchildren():
                     arg = ""
-                    if elt.get("source"): arg += " source " + elt.get("source")
-                    if elt.get("measure"): arg += " measure {" + elt.get("measure") + "}"
+                    if source := elt.get("source"):
+                        arg += " source " + source
+                    if measure := elt.get("measure"):
+                        arg += " measure {" + measure + "}"
                     self.xf = "{}{}{};".format(cIndent, kebabCase(elt.localName), arg)
             elif fObj.localName == "explicitDimension":
                 for elt in fObj.iterchildren():
                     arg = ""
                     if XmlUtil.hasChild(elt, None, "qname"):
-                        arg += " " + XmlUtil.childText(elt, None, "qname")
+                        arg += " " + XmlUtil.childText(elt, None, "qname")  # type: ignore[operator]
                     elif XmlUtil.hasChild(elt, None, "qnameExpression"):
-                        arg += " {" + XmlUtil.childText(elt, None, "qnameExpression") + "}"
+                        arg += " {" + XmlUtil.childText(elt, None, "qnameExpression") + "}"  # type: ignore[operator]
                     self.xf = "{}{}{};".format(cIndent, kebabCase(elt.localName), arg)
             elif fObj.localName == "typedDimension":
                 for elt in fObj.iterchildren():
                     arg = ""
                     if XmlUtil.hasChild(elt, None, "xpath"):
-                        arg += " xpath {" + ModelXbrl.childText(elt, None, "xpath") + "}"
+                        arg += " xpath {" + XmlUtil.childText(elt, None, "xpath") + "}"  # type: ignore[operator]
                     elif XmlUtil.hasChild(elt, None, "value"):
-                        arg += " value " + strQoute(XmlUtil.xmlstring(XmlUtil.child(elt, None, "value"),
+                        arg += " value " + strQuote(XmlUtil.xmlstring(XmlUtil.child(elt, None, "value"),  # type: ignore[arg-type]
                                                                       stripXmlns=True, contentsOnly=False))
                     self.xf = "{}{}{};".format(cIndent, kebabCase(elt.localName), arg)
             if fObj.localName not in ("concept", "entityIdentifier", "period"):
@@ -468,13 +511,14 @@ class GenerateXbrlFormula:
                     XPathParser.prefixDeclarations(_ast, self.xmlns, fObj)
 
 
-def saveXfMenuEntender(cntlr, menu, *args, **kwargs):
+def saveXfMenuEntender(cntlr: CntlrWinMain, menu: Menu, *args: Any, **kwargs: Any) -> None:
     # Extend menu with an item for the savedts plugin
     menu.add_command(label="Save Formula as XF...",
                      underline=0,
-                     command=lambda: saveXfMenuCommand(cntlr) )
+                     command=lambda: saveXfMenuCommand(cntlr))
 
-def saveXfMenuCommand(cntlr):
+
+def saveXfMenuCommand(cntlr: CntlrWinMain) -> None:
     # save DTS menu item has been invoked
     if cntlr.modelManager is None or cntlr.modelManager.modelXbrl is None:
         cntlr.addToLog("No taxonomy loaded.")
@@ -483,12 +527,11 @@ def saveXfMenuCommand(cntlr):
     # get file name into which to save log file while in foreground thread
     xbrlFormulaFile = cntlr.uiFileDialog("save",
             title=_("arelle - XBRL Formula file"),
-            initialdir=cntlr.config.setdefault("xbrlFormulaFileDir","."),
+            initialdir=cntlr.config.setdefault("xbrlFormulaFileDir", "."),
             filetypes=[(_("XBRL formula file .xf"), "*.xf")],
             defaultextension=".xf")
     if not xbrlFormulaFile:
-        return False
-    import os
+        return
     cntlr.config["xbrlFormulaFileDir"] = os.path.dirname(xbrlFormulaFile)
     cntlr.saveConfig()
 
@@ -501,20 +544,23 @@ def saveXfMenuCommand(cntlr):
             modelXbrl=modelXbrl,
             exc_info=True)
 
-def saveXfCommandLineOptionExtender(parser, *args, **kwargs):
+
+def saveXfCommandLineOptionExtender(parser: OptionParser, *args: Any, **kwargs: Any) -> None:
     # extend command line options with a save DTS option
     parser.add_option("--save-xbrl-formula",
                       action="store",
                       dest="xbrlFormulaFile",
                       help=_("Save Formula File from formula linkbase."))
 
-def saveXfCommandLineXbrlRun(cntlr, options, modelXbrl, *args, **kwargs):
+
+def saveXfCommandLineXbrlRun(cntlr: CntlrCmdLine, options: RuntimeOptions, modelXbrl: ModelXbrl, *args: Any, **kwargs: Any) -> None:
     # extend XBRL-loaded run processing for this option
-    if getattr(options, "xbrlFormulaFile", False):
+    xbrlFormulaFile = getattr(options, "xbrlFormulaFile", None)
+    if xbrlFormulaFile:
         if cntlr.modelManager is None or modelXbrl is None:
             cntlr.addToLog("No taxonomy loaded.")
             return
-        GenerateXbrlFormula(cntlr, modelXbrl, options.xbrlFormulaFile)
+        GenerateXbrlFormula(cntlr, modelXbrl, xbrlFormulaFile)
 
 
 __pluginInfo__ = {
