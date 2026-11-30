@@ -1,8 +1,34 @@
 from __future__ import annotations
 import pytest
 from decimal import Decimal, InvalidOperation
+from unittest.mock import Mock
 
-from arelle.ValidateXbrlCalcs import insignificantDigits
+from arelle import ValidateXbrlCalcs as calcs
+from arelle.ModelInstanceObject import ModelFact
+from arelle.ValidateXbrlCalcs import INCONSISTENT, ValidateCalcsMode, ValidateXbrlCalcs, insignificantDigits
+
+
+@pytest.mark.parametrize("values", [("100", "200"), ("200", "100")])
+@pytest.mark.parametrize(("mode", "error_code"), [
+    (ValidateCalcsMode.ROUND_TO_NEAREST, "oime:disallowedDuplicateFacts"),
+    (ValidateCalcsMode.TRUNCATION, "calc11e:disallowedDuplicateFactsUsingTruncation"),
+])
+def test_equal_decimals_with_different_values_are_inconsistent(
+    values: tuple[str, str], mode: int, error_code: str,
+) -> None:
+    calcs.init()
+    facts = [
+        Mock(spec=ModelFact, value=value, xValue=Decimal(value), decimals="0",
+             precision=None, isNil=False, contextID="c")
+        for value in values
+    ]
+    validator = ValidateXbrlCalcs(Mock(), mode)
+
+    validation, interval = validator.consistentFactValueInterval(facts, validator.calc11t)
+
+    assert validation is not None
+    assert validation.codes == error_code
+    assert interval == (INCONSISTENT, INCONSISTENT, True, True)
 
 
 @pytest.mark.parametrize("value, decimals, result", [

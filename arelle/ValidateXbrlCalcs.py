@@ -497,7 +497,7 @@ class ValidateXbrlCalcs:
                     if b is None or _b <= b:
                         b = _b
                         inclB |= _inclB
-            _inConsistent = (a == b and not(inclA and inclB)) or (a > b)  # type: ignore[operator]
+            _inConsistent |= (a == b and not(inclA and inclB)) or (a > b)  # type: ignore[operator]
         if _excessDigitFacts:
             return Validation.inconsistency("calc11e:excessDigits",
                 _("Calculations check stopped for excess digits in fact values %(element)s: %(values)s, %(contextIDs)s."),
