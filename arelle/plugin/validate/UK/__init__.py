@@ -306,8 +306,10 @@ def validateXbrlFinally(val, *args, **kwargs):
     _statusMsg = _("validating {0} filing rules").format(val.disclosureSystem.name)
     modelXbrl.profileActivity()
     modelXbrl.modelManager.showStatus(_statusMsg)
+    hasCompaniesHouseContext = any(cntx.entityIdentifier[0] == "http://www.companieshouse.gov.uk/"
+                                   for cntx in val.modelXbrl.contexts.values())
 
-    if modelDocument.type in (ModelDocumentType.INSTANCE, ModelDocumentType.INLINEXBRL, ModelDocumentType.INLINEXBRLDOCUMENTSET):
+    if modelDocument.type in (ModelDocumentType.INSTANCE, ModelDocumentType.INLINEXBRL):
         labelHasNegativeTermPattern = re.compile(r".*[(].*\w.*[)].*")
 
         companyReferenceNumberContexts = defaultdict(list)
@@ -319,8 +321,6 @@ def validateXbrlFinally(val, *args, **kwargs):
         mandatoryFacts = defaultdict(set)
         mandatoryGDV = defaultdict(set)
         factForConceptContextUnitHash = defaultdict(list)
-        hasCompaniesHouseContext = any(cntx.entityIdentifier[0] == "http://www.companieshouse.gov.uk/"
-                                       for cntx in val.modelXbrl.contexts.values())
 
         contextsUsed = set(f.context for f in modelXbrl.factsInInstance if f.context is not None)
 
