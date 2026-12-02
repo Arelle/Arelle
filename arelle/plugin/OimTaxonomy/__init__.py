@@ -1012,7 +1012,7 @@ def oimTaxonomyViews(cntlr: CntlrWinMain, xbrlDts: ModelXbrl) -> bool:
                            (XbrlTransform, cntlr.tabWinBtm, "XBRL Transforms"),
                            (XbrlUnit, cntlr.tabWinBtm, "XBRL Units"),)
         for view in initialViews:
-            viewXbrlTxmyObj(xbrlDts, *view, additionalViews)  # type: ignore[no-untyped-call]
+            viewXbrlTxmyObj(xbrlDts, *view, additionalViews)
         return True  # block ordinary taxonomy views
     return False
 
