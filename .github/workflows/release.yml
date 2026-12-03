@@ -9,7 +9,9 @@ permissions: {}
 jobs:
   publish-documentation:
     uses: ./.github/workflows/publish-documentation.yml
-    secrets: inherit
+    secrets:
+      RTD_TOKEN: ${{ secrets.RTD_TOKEN }}
+      RTD_WEBHOOK: ${{ secrets.RTD_WEBHOOK }}
 
   tests:
     uses: ./.github/workflows/tests.yml
@@ -57,14 +59,20 @@ jobs:
       github_artifact: ${{ needs.build-linux.outputs.uploaded_artifact_name }}
       build_name: ${{ needs.build-linux.outputs.artifact_versioned_name }}
       build_alias: arelle-ubuntu.tgz
-    secrets: inherit
+    secrets:
+      OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+      OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
 
   build-macos-x64:
     uses: ./.github/workflows/build-macos.yml
     with:
       macos_version: 15-intel
       python_architecture: x64
-    secrets: inherit
+    secrets:
+      MAC_BUILD_CERTIFICATE_BASE64: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64 }}
+      MAC_BUILD_CERTIFICATE_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_PASSWORD: ${{ secrets.MAC_BUILD_NOTARIZATION_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_USERNAME: ${{ secrets.MAC_BUILD_NOTARIZATION_USERNAME }}
   publish-macos-x64:
     permissions:
       contents: write
@@ -75,14 +83,20 @@ jobs:
       github_artifact: ${{ needs.build-macos-x64.outputs.uploaded_artifact_name }}
       build_name: ${{ needs.build-macos-x64.outputs.artifact_versioned_name }}
       build_alias: arelle-macos-x64.dmg
-    secrets: inherit
+    secrets:
+      OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+      OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
 
   build-macos-arm64:
     uses: ./.github/workflows/build-macos.yml
     with:
       macos_version: 26
       python_architecture: arm64
-    secrets: inherit
+    secrets:
+      MAC_BUILD_CERTIFICATE_BASE64: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64 }}
+      MAC_BUILD_CERTIFICATE_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_PASSWORD: ${{ secrets.MAC_BUILD_NOTARIZATION_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_USERNAME: ${{ secrets.MAC_BUILD_NOTARIZATION_USERNAME }}
   publish-macos-arm64:
     permissions:
       contents: write
@@ -93,7 +107,9 @@ jobs:
       github_artifact: ${{ needs.build-macos-arm64.outputs.uploaded_artifact_name }}
       build_name: ${{ needs.build-macos-arm64.outputs.artifact_versioned_name }}
       build_alias: arelle-macos-arm64.dmg
-    secrets: inherit
+    secrets:
+      OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+      OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
 
   build-windows:
     uses: ./.github/workflows/build-windows.yml
@@ -107,7 +123,9 @@ jobs:
       github_artifact: ${{ needs.build-windows.outputs.exe_uploaded_artifact_name }}
       build_name: ${{ needs.build-windows.outputs.exe_artifact_versioned_name }}
       build_alias: arelle-win.exe
-    secrets: inherit
+    secrets:
+      OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+      OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
   publish-windows-zip:
     permissions:
       contents: write
@@ -118,7 +136,9 @@ jobs:
       github_artifact: ${{ needs.build-windows.outputs.zip_uploaded_artifact_name }}
       build_name: ${{ needs.build-windows.outputs.zip_artifact_versioned_name }}
       build_alias: arelle-win.zip
-    secrets: inherit
+    secrets:
+      OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+      OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
 
   publish-docker:
     needs:
@@ -131,7 +151,8 @@ jobs:
     uses: ./.github/workflows/publish-docker.yml
     with:
       arelle_version: ${{ github.ref_name }}
-    secrets: inherit
+    secrets:
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
   build-website:
     uses: ./.github/workflows/build-website.yml

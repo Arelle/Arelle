@@ -26,6 +26,9 @@ on:
         description: 'xbrlus/xule branch, tag or SHA to checkout (blank for the tag pinned in plugin-versions.json)'
         required: false
         type: string
+    secrets:
+      DOCKER_PASSWORD:
+        required: true
 
   workflow_dispatch:
     inputs:

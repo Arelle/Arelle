@@ -8,6 +8,11 @@ on:
         description: 'branch to trigger RTD builds for'
         required: false
         type: string
+    secrets:
+      RTD_TOKEN:
+        required: true
+      RTD_WEBHOOK:
+        required: true
   workflow_dispatch:
     inputs:
       branch:

@@ -38,6 +38,15 @@ on:
       uploaded_artifact_name:
         description: 'The name of the GitHub Actions artifact for the DMG.'
         value: ${{ jobs.build-macos.outputs.uploaded_artifact_name }}
+    secrets:
+      MAC_BUILD_CERTIFICATE_BASE64:
+        required: false
+      MAC_BUILD_CERTIFICATE_PASSWORD:
+        required: false
+      MAC_BUILD_NOTARIZATION_PASSWORD:
+        required: false
+      MAC_BUILD_NOTARIZATION_USERNAME:
+        required: false
   workflow_dispatch:
     inputs:
       codesign_and_notarize:
