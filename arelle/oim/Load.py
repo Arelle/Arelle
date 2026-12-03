@@ -120,36 +120,25 @@ NSReservedAliasURIs = {
     "xbrl": nsOims,
     "xs": (XbrlConst.xsd,),
     "enum2": XbrlConst.enum2s,
-    # "oimce": nsOimCes,
     "xbrli": (XbrlConst.xbrli,),
     "xs": (XbrlConst.xsd,),
     "utr": (XbrlConst.utr,),
     "iso4217": (XbrlConst.iso4217,),
-    # "xbrle":  [ns + "/error" for ns in nsOims],
-    # "xbrlxe": [ns + "/xbrl-xml/error" for ns in nsOims]
     }
-JSONNSReservedAliasURIs: dict[str, list[str]] = {
-    # xbrlje no longer reserved, issue #381
-    # "xbrlje": [ns + "/xbrl-json/error" for ns in nsOims],
-    }
+JSONNSReservedAliasURIs: dict[str, list[str]] = {}
 CSVNSReservedAliasURIs = {
     "xbrlce": [ns + "/xbrl-csv/error" for ns in nsOims],
     }
-JSONNSReservedURIAliases: dict[str, str] = {}  # #381 no longer reserved - dict((ns + "/xbrl-json/error", "xbrlje") for ns in nsOims)
+JSONNSReservedURIAliases: dict[str, str] = {}
 CSVNSReservedURIAliases = dict((ns + "/xbrl-csv/error", "xbrlce") for ns in nsOims)
-NSReservedAliasURIPrefixes: dict[str, str] = {  # for starts-with checking
-    # "dtr-type": "http://www.xbrl.org/dtr/type/",
-    }
 NSReservedURIAlias: dict[str, str] = {}
 
 OIMDefaultContextElement = "scenario"
 OIMReservedAliasURIs = {
-    # "namespaces": NSReservedAliasURIs,  -- generated at load time
     "linkTypes": reservedLinkTypesAndGroups,
     "linkGroups": reservedLinkTypesAndGroups
     }
 OIMReservedURIAlias = {
-    # "namespaces": NSReservedURIAlias, -- generated at load time
     "linkTypes": reservedLinkTypeAndGroupAliases,
     "linkGroups": reservedLinkTypeAndGroupAliases
     }
