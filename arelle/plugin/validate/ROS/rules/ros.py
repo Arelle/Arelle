@@ -26,7 +26,7 @@ from arelle.ValidateDuplicateFacts import getDuplicateFactSets
 from arelle.XbrlConst import qnXbrliMonetaryItemType, qnXbrliXbrl, xhtml
 from arelle.XmlValidateConst import VALID
 from ..ValidationPluginExtension import CURRENCIES_DIMENSION, EQUITY, PRINCIPAL_CURRENCY, TURNOVER_REVENUE
-from ..PluginValidationDataExtension import MANDATORY_ELEMENTS, SCHEMA_PATTERNS, TR_NAMESPACES, UK_REF_NS_PATTERN, PluginValidationDataExtension
+from ..PluginValidationDataExtension import SCHEMA_PATTERNS, TR_NAMESPACES, UK_REF_NS_PATTERN, PluginValidationDataExtension
 
 
 def checkFileEncoding(modelXbrl: ModelXbrl) -> None:
@@ -65,7 +65,7 @@ def rule_main(
     modelXbrl = val.modelXbrl
     modelDocument = modelXbrl.modelDocument
     if not modelDocument:
-         return # never loaded properly
+        return  # never loaded properly
 
     _statusMsg = _("validating {0} filing rules").format(val.disclosureSystem.name)
     modelXbrl.profileActivity()
@@ -143,13 +143,6 @@ def rule_main(
             if prefix in modelXbrl.prefixedNamespaces:
                 nsMap[prefix] = modelXbrl.prefixedNamespaces[prefix]
 
-        # build mandatory table by ns qname in use
-        mandatory = set()
-        for prefix in MANDATORY_ELEMENTS:
-            if prefix in nsMap:
-                ns = nsMap[prefix]
-                for localName in MANDATORY_ELEMENTS[prefix]:
-                    mandatory.add(qname(ns, prefix + ":" + localName))
         # document creator requirement
         if "bus" in nsMap:
             if qname("bus:NameProductionSoftware",nsMap) not in modelXbrl.factsByQname or qname("bus:VersionProductionSoftware",nsMap) not in modelXbrl.factsByQname:
@@ -161,7 +154,6 @@ def rule_main(
                 modelXbrl.warning("ROS:documentCreatorProductInformation",
                                   _("Revenue request that vendor, product and version information is embedded in the generated inline XBRL document using a single XBRLDocumentAuthorGrouping tuple. The NameAuthor tag should be used to identify the name and version of the software package."),
                                   modelObject=modelXbrl)
-
 
         schemeEntityIds = set()
         hasCRO = False
@@ -192,21 +184,21 @@ def rule_main(
                             modelObject=mismatchIdentifierContexts,
                             identifiers=", ".join(sorted(set(c.entityIdentifier[1] for c in mismatchIdentifierContexts))))
 
-        if hasCRO and "ie-common" in nsMap:
-            mandatory.add(qname("ie-common:CompaniesRegistrationOfficeNumber", nsMap))  # type-ignore[arg-type]
-
-        reportedMandatory = set()
-
-        for qn, facts in modelXbrl.factsByQname.items():
-            if qn in mandatory:
-                reportedMandatory.add(qn)
-
-        missingElements = (mandatory - reportedMandatory) # | (reportedFootnoteIfNil - reportedFootnoteIfNil)
-
-        if missingElements:
-            modelXbrl.error("ROS:missingRequiredElements",
-                            _("Required elements missing from document: %(elements)s."),
-                            modelObject=modelXbrl, elements=", ".join(sorted(str(qn) for qn in missingElements)))
+        mandatoryResult = pluginData.checkMandatoryElements(modelXbrl, nsMap, hasCRO)
+        for element, dates in mandatoryResult.conflictingDates:
+            modelXbrl.error("ROS:conflictingPeriodDates",
+                            _("Conflicting values found for %(element)s: %(dates)s."),
+                            modelObject=modelXbrl, element=str(element),
+                            dates=", ".join(d.isoformat() for d in dates))
+        for element, period in mandatoryResult.missing:
+            if period is None:
+                modelXbrl.error("ROS:missingRequiredElements",
+                                _("Required element missing from document: %(element)s."),
+                                modelObject=modelXbrl, element=str(element), period="")
+            else:
+                modelXbrl.error("ROS:missingRequiredElements",
+                                _("Required element missing from document: %(element)s for the %(period)s."),
+                                modelObject=modelXbrl, element=str(element), period=period)
 
         rosFacts = [
             f for f in modelXbrl.facts
