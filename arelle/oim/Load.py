@@ -119,17 +119,10 @@ XMLLANG = "{http://www.w3.org/XML/1998/namespace}lang"
 NSReservedAliasURIs = {
     "xbrl": nsOims,
     "xs": (XbrlConst.xsd,),
-    "enum2": XbrlConst.enum2s,
     "xbrli": (XbrlConst.xbrli,),
     "utr": (XbrlConst.utr,),
     "iso4217": (XbrlConst.iso4217,),
     }
-JSONNSReservedAliasURIs: dict[str, list[str]] = {}
-CSVNSReservedAliasURIs = {
-    "xbrlce": [ns + "/xbrl-csv/error" for ns in nsOims],
-    }
-JSONNSReservedURIAliases: dict[str, str] = {}
-CSVNSReservedURIAliases = dict((ns + "/xbrl-csv/error", "xbrlce") for ns in nsOims)
 NSReservedURIAlias: dict[str, str] = {}
 
 OIMDefaultContextElement = "scenario"
@@ -1251,9 +1244,7 @@ def _loadFromOIM(
             errPrefix = "xbrlje"
             valErrPrefix = "xbrlje"
             OIMReservedAliasURIs["namespaces"] = NSReservedAliasURIs.copy()  # type: ignore[assignment]
-            OIMReservedAliasURIs["namespaces"].update(JSONNSReservedAliasURIs)  # type: ignore[arg-type]
             OIMReservedURIAlias["namespaces"] = NSReservedURIAlias.copy()
-            OIMReservedURIAlias["namespaces"].update(JSONNSReservedURIAliases)
             factItems = oimObject.get("facts", {}).items()
             footnotes = oimObject.get("facts", {}).values()  # shares this object
             canonicalValuesFeature = featuresDict.get("xbrl:canonicalValues") in (True, "true")
@@ -1261,9 +1252,7 @@ def _loadFromOIM(
             errPrefix = "xbrlce"
             valErrPrefix = "xbrlce"
             OIMReservedAliasURIs["namespaces"] = NSReservedAliasURIs.copy()  # type: ignore[assignment]
-            OIMReservedAliasURIs["namespaces"].update(CSVNSReservedAliasURIs)  # type: ignore[arg-type]
             OIMReservedURIAlias["namespaces"] = NSReservedURIAlias.copy()
-            OIMReservedURIAlias["namespaces"].update(CSVNSReservedURIAliases)
             reportDimensions = oimObject.get("dimensions", EMPTY_DICT)
             reportDecimals = oimObject.get("decimals", None)
             reportParameters = oimObject.get("parameters", {})  # fresh empty dict because csv-loaded parameters get added
