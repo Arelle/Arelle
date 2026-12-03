@@ -14,7 +14,7 @@ import sys
 import time
 import traceback
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from types import MappingProxyType
 from math import log10
 from typing import IO, TYPE_CHECKING, Any, Iterable
@@ -122,15 +122,21 @@ NSReservedAliasURIs = {
     "xbrli": (XbrlConst.xbrli,),
     "utr": (XbrlConst.utr,),
     "iso4217": (XbrlConst.iso4217,),
-    }
-NSReservedURIAlias: dict[str, str] = {}
+}
+NSReservedURIAlias = {
+    uri: alias
+    for alias, uris in NSReservedAliasURIs.items()
+    for uri in uris
+}
 
 OIMDefaultContextElement = "scenario"
-OIMReservedAliasURIs = {
+OIMReservedAliasURIs: Mapping[str, Mapping[str, tuple[str, ...] | str]] = {
+    "namespaces": NSReservedAliasURIs,
     "linkTypes": reservedLinkTypesAndGroups,
     "linkGroups": reservedLinkTypesAndGroups
     }
 OIMReservedURIAlias = {
+    "namespaces": NSReservedURIAlias,
     "linkTypes": reservedLinkTypeAndGroupAliases,
     "linkGroups": reservedLinkTypeAndGroupAliases
     }
@@ -1243,16 +1249,12 @@ def _loadFromOIM(
         if isJSON:
             errPrefix = "xbrlje"
             valErrPrefix = "xbrlje"
-            OIMReservedAliasURIs["namespaces"] = NSReservedAliasURIs.copy()  # type: ignore[assignment]
-            OIMReservedURIAlias["namespaces"] = NSReservedURIAlias.copy()
             factItems = oimObject.get("facts", {}).items()
             footnotes = oimObject.get("facts", {}).values()  # shares this object
             canonicalValuesFeature = featuresDict.get("xbrl:canonicalValues") in (True, "true")
         else:  # isCSVorXL
             errPrefix = "xbrlce"
             valErrPrefix = "xbrlce"
-            OIMReservedAliasURIs["namespaces"] = NSReservedAliasURIs.copy()  # type: ignore[assignment]
-            OIMReservedURIAlias["namespaces"] = NSReservedURIAlias.copy()
             reportDimensions = oimObject.get("dimensions", EMPTY_DICT)
             reportDecimals = oimObject.get("decimals", None)
             reportParameters = oimObject.get("parameters", {})  # fresh empty dict because csv-loaded parameters get added
@@ -1313,10 +1315,6 @@ def _loadFromOIM(
                       modelObject=modelXbrl, feature=featureSQName)
 
         # check maps
-        for alias, uris in NSReservedAliasURIs.items():
-            for uri in uris:
-                NSReservedURIAlias[uri] = alias
-
         for map in ("namespaces", "linkTypes", "linkGroups"):
             for key, value in oimDocumentInfo.get(map, EMPTY_DICT).items():
                 if key in OIMReservedAliasURIs[map] and value not in OIMReservedAliasURIs[map][key]:
