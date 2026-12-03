@@ -50,6 +50,23 @@
                     <xbrli:endDate>2020-03-31</xbrli:endDate>
                 </xbrli:period>
             </xbrli:context>
+            <xbrli:context id="c-prior-duration">
+                <xbrli:entity>
+                    <xbrli:identifier scheme="http://www.cro.ie/">123456</xbrli:identifier>
+                </xbrli:entity>
+                <xbrli:period>
+                    <xbrli:startDate>2019-01-01</xbrli:startDate>
+                    <xbrli:endDate>2019-03-31</xbrli:endDate>
+                </xbrli:period>
+            </xbrli:context>
+            <xbrli:context id="c-prior-instant">
+                <xbrli:entity>
+                    <xbrli:identifier scheme="http://www.cro.ie/">123456</xbrli:identifier>
+                </xbrli:entity>
+                <xbrli:period>
+                    <xbrli:instant>2019-03-31</xbrli:instant>
+                </xbrli:period>
+            </xbrli:context>
         </ix:resources>
     </ix:header>
 </div>
@@ -62,13 +79,13 @@
 <div><span><br/></span></div>
 <div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-1" name="bus:NameProductionSoftware" id="f-1">Workiva</ix:nonNumeric> </span></div>
 <div><span><br/></span></div>
-<div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-2" name="bus:EndDateForPeriodCoveredByReport" format="ixt:datemonthdayyear" id="f-2">01/01/2020</ix:nonNumeric></span>
+<div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-2" name="bus:EndDateForPeriodCoveredByReport" format="ixt:datemonthdayyear" id="f-2">03/31/2020</ix:nonNumeric></span>
 </div>
 <div><span><br/></span></div>
-<div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-1" name="bus:EntityCurrentLegalOrRegisteredName" id="f-3">EntityCurrentLegalOrRegisteredName</ix:nonNumeric></span>
+<div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-2" name="bus:EntityCurrentLegalOrRegisteredName" id="f-3">EntityCurrentLegalOrRegisteredName</ix:nonNumeric></span>
 </div>
 <div><span><br/></span></div>
-<div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-2" name="bus:StartDateForPeriodCoveredByReport" format="ixt:datemonthdayyear" id="f-4">01/01/2019</ix:nonNumeric></span>
+<div><span style="color:#000000;font-family:'Arial',sans-serif;font-size:12pt;font-weight:400;line-height:120%"><ix:nonNumeric contextRef="c-2" name="bus:StartDateForPeriodCoveredByReport" format="ixt:datemonthdayyear" id="f-4">01/01/2020</ix:nonNumeric></span>
 </div>
 <div><span><br/></span></div>
 <div><span><br/></span></div>
@@ -108,6 +125,16 @@
     <div style="bottom:0;position:absolute;width:100%">
         <div><span><br/></span></div>
     </div>
+</div>
+<div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLGovernmentGrantIncome" id="f-901">10</ix:nonFraction> prior ie-dpl:DPLGovernmentGrantIncome</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLOtherOperatingIncome" id="f-902">5</ix:nonFraction> prior ie-dpl:DPLOtherOperatingIncome</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLProfitLossBeforeTax" id="f-903">10</ix:nonFraction> prior ie-dpl:DPLProfitLossBeforeTax</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLStaffCostsEmployeeBenefitsExpense" id="f-904">11</ix:nonFraction> prior ie-dpl:DPLStaffCostsEmployeeBenefitsExpense</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLSubcontractorCosts" id="f-905">1</ix:nonFraction> prior ie-dpl:DPLSubcontractorCosts</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLTurnoverRevenue" id="f-906">100</ix:nonFraction> prior ie-dpl:DPLTurnoverRevenue</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-instant" decimals="0" name="core:Equity" id="f-907">5</ix:nonFraction> prior core:Equity</div>
+<div><ix:nonFraction unitRef="u-1" contextRef="c-prior-duration" decimals="0" name="ie-dpl:DPLGrossProfitLoss" id="f-908">1111</ix:nonFraction> prior ie-dpl:DPLGrossProfitLoss</div>
 </div>
 </body>
 </html>

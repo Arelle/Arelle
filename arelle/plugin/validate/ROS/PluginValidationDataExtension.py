@@ -101,7 +101,7 @@ class MandatoryElementResult:
     # (element, period description or None when the requirement has no period)
     missing: list[tuple[QName, str | None]] = field(default_factory=list)
     # (element, conflicting values)
-    conflictingDates: list[tuple[QName | set[QName], list[date] | None]] = field(default_factory=list)
+    conflictingDates: list[tuple[QName, list[date]]] = field(default_factory=list)
 
 
 @dataclass
@@ -165,7 +165,7 @@ class PluginValidationDataExtension(PluginData):
         result = MandatoryElementResult()
 
         mandatoryCRONumberElement = mandatory.get(CRO_NUMBER_ELEMENT)
-        if hasCRO and not any(self._isEligibleFact(f, requireUnhidden=False) for f in self._facts(modelXbrl, mandatoryCRONumberElement)):
+        if hasCRO and mandatoryCRONumberElement is not None and not any(self._isEligibleFact(f, requireUnhidden=False) for f in self._facts(modelXbrl, mandatoryCRONumberElement)):
             result.missing.append((mandatoryCRONumberElement, None))
 
         currentPeriod, priorPeriod = self._getReportingPeriods(modelXbrl, mandatory, result)
@@ -197,10 +197,10 @@ class PluginValidationDataExtension(PluginData):
         startDateElement = mandatoryElements.get(START_DATE_ELEMENT)
         eligibleStarts = [
             d for f in self._facts(modelXbrl, startDateElement)
-            if (self._isEligibleFact(f, requireUnhidden=False) and
-                (d := self._dateValue(f))) is not None
+            if self._isEligibleFact(f, requireUnhidden=False)
+               and (d := self._dateValue(f)) is not None
         ]
-        if not eligibleStarts:
+        if not eligibleStarts and startDateElement is not None:
             result.missing.append((startDateElement, None))
         startDates.update(eligibleStarts)
 
@@ -212,17 +212,17 @@ class PluginValidationDataExtension(PluginData):
                and f.context.isInstantPeriod
                and f.context.instantDate == d
         ]
-        if not eligibleEnds:
+        if not eligibleEnds and endDateElement is not None:
             result.missing.append((endDateElement, None))
         endDates.update(eligibleEnds)
 
         conflict = False
         if len(startDates) > 1:
             conflict = True
-            result.conflictingDates.append((startDateElement, None))
+            result.conflictingDates.append((startDateElement, sorted(startDates)))
         if len(endDates) > 1:
             conflict = True
-            result.conflictingDates.append((endDateElement, None))
+            result.conflictingDates.append((endDateElement, sorted(endDates)))
 
         if conflict or len(startDates) != 1 or len(endDates) != 1:
             return None, None
