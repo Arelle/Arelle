@@ -121,7 +121,6 @@ NSReservedAliasURIs = {
     "xs": (XbrlConst.xsd,),
     "enum2": XbrlConst.enum2s,
     "xbrli": (XbrlConst.xbrli,),
-    "xs": (XbrlConst.xsd,),
     "utr": (XbrlConst.utr,),
     "iso4217": (XbrlConst.iso4217,),
     }
