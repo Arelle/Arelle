@@ -1,5 +1,5 @@
-boto3==1.44.9
-packaging==26.3
+boto3==1.44.15
+packaging==26.4
 pytest==9.2.0
 pytest-xdist==3.8.0
 requests==2.34.2
