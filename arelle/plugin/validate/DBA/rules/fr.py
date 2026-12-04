@@ -1845,31 +1845,32 @@ def rule_fr120(
             pluginData: PluginValidationDataExtension,
     ) -> bool:
         qname = fact.qname
-        if qname in pluginData.allowedHiddenConceptQns:
-            return True
-        context = fact.context
-        if context is None or qname not in {
+        if qname in {
             pluginData.reportingPeriodStartDateQn,
             pluginData.reportingPeriodEndDateQn,
         }:
-            return False
-        member = context.qnameDims.get(pluginData.typeOfReportingPeriodDimensionQn)
-        return (
+            context = fact.context
+            if context is None:
+                return False
+            member = context.qnameDims.get(pluginData.typeOfReportingPeriodDimensionQn)
+            return (
                 member is not None
                 and member.memberQname == pluginData.registeredReportingPeriodDeviatingFromReportedReportingPeriodDueArbitraryDatesMemberQn
-        )
+            )
+        if qname in pluginData.allowedHiddenConceptQns:
+            return True
+        return False
 
     unallowedFacts = [
         fact
         for fact in val.modelXbrl.facts
         if _isInIxHidden(fact) and not _isAllowedHiddenFact(fact, pluginData)
     ]
-    if not unallowedFacts:
-        return
-    concepts = ", ".join(sorted({_conceptName(fact) for fact in unallowedFacts}))
-    yield Validation.warning(
-        codes="DBA.FR120",
-        msg=_("The following concepts are not allowed to be hidden: %(concepts)s."),
-        modelObject=unallowedFacts,
-        concepts=concepts,
-    )
+    if unallowedFacts:
+        concepts = ", ".join(sorted({_conceptName(fact) for fact in unallowedFacts}))
+        yield Validation.warning(
+            codes="DBA.FR120",
+            msg=_("The following concepts are not allowed to be hidden: %(concepts)s."),
+            modelObject=unallowedFacts,
+            concepts=concepts,
+        )
