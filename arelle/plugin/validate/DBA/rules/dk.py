@@ -33,9 +33,7 @@ def _conceptName(fact: ModelFact) -> str:
     qname = fact.qname
     if qname is None:
         return ""
-    if qname.prefix:
-        return f"{qname.prefix}:{qname.localName}"
-    return qname.localName
+    return str(qname)
 
 
 def _isAllowedHiddenFact(
