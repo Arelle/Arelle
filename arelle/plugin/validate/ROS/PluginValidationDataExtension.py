@@ -4,7 +4,6 @@ See COPYRIGHT.md for copyright information.
 
 from __future__ import annotations
 import regex as re
-from dataclasses import field
 from datetime import date, datetime
 from functools import lru_cache
 from typing import Any
@@ -64,12 +63,6 @@ class ReportingPeriod:
 
 
 @dataclass
-class MandatoryElementResult:
-    # (element, period description or None when the requirement has no period)
-    missing: list[tuple[QName, str | None]] = field(default_factory=list)
-
-
-@dataclass
 class PluginValidationDataExtension(PluginData):
     currentAndPriorPeriodMandatoryQns: frozenset[QName] | None
     currentPeriodMandatoryQns: frozenset[QName] | None
@@ -118,33 +111,8 @@ class PluginValidationDataExtension(PluginData):
             self.filingTypeInformation(modelXbrl)
         return self._unexpectedTaxonomyReferences
 
-    def checkMandatoryElements(self, modelXbrl: ModelXbrl) -> MandatoryElementResult:
-        result = MandatoryElementResult()
-
-        currentPeriod, priorPeriod = self._getReportingPeriods(modelXbrl, result)
-
-        if currentPeriod is None or priorPeriod is None:
-            return result
-
-        required: list[tuple[qname, list[tuple[str, ReportingPeriod]]]] = []
-        for concept in self.currentAndPriorPeriodMandatoryQns:
-            required.append((concept, [("current", currentPeriod), ("prior", priorPeriod)]))
-
-        for concept in self.currentPeriodMandatoryQns:
-            required.append((concept, [("current", currentPeriod)]))
-
-        for concept, periods in required:
-            eligible = [f for f in self.facts(modelXbrl, concept) if self.isEligibleFact(f, requireUnhidden=True)]
-            for periodName, period in periods:
-                if not any(self._factMatchesPeriod(f, period) for f in eligible):
-                    result.missing.append((concept, period.label(periodName)))
-        return result
-
-    def _getReportingPeriods(
-            self,
-            modelXbrl: ModelXbrl,
-            result: MandatoryElementResult,
-    ) -> tuple[ReportingPeriod | None, ReportingPeriod | None]:
+    @lru_cache(1)
+    def getReportingPeriods(self,modelXbrl: ModelXbrl,) -> tuple[ReportingPeriod | None, ReportingPeriod | None]:
         eligibleStarts = self.getEligibleStartDates(modelXbrl)
         eligibleEnds = self.getEligibleEndDates(modelXbrl)
 
@@ -187,7 +155,7 @@ class PluginValidationDataExtension(PluginData):
                 and not (requireUnhidden and qnIXbrl11Hidden in fact.ancestorQnames)
         )
 
-    def _factMatchesPeriod(self, fact: Any, period: ReportingPeriod) -> bool:
+    def factMatchesPeriod(self, fact: Any, period: ReportingPeriod) -> bool:
         context = fact.context
         if context.isInstantPeriod:
             return bool(context.instantDate == period.end)

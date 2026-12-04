@@ -15,7 +15,7 @@ from arelle.typing import TypeGetText
 from arelle.ValidateXbrl import ValidateXbrl
 from lxml.etree import _Comment, _ElementTree, _Entity, _ProcessingInstruction
 from arelle.ModelDocumentType import ModelDocumentType
-from arelle.ModelInstanceObject import ModelInlineFact, ModelUnit
+from arelle.ModelInstanceObject import ModelInlineFact
 from arelle.ModelValue import qname
 from arelle.ModelXbrl import ModelXbrl
 from arelle.PythonUtil import strTruncate
@@ -26,7 +26,7 @@ from arelle.ValidateDuplicateFacts import getDuplicateFactSets
 from arelle.XbrlConst import qnXbrliMonetaryItemType, qnXbrliXbrl, xhtml
 from arelle.XmlValidateConst import VALID
 from ..ValidationPluginExtension import CURRENCIES_DIMENSION, EQUITY, PRINCIPAL_CURRENCY, TURNOVER_REVENUE
-from ..PluginValidationDataExtension import SCHEMA_PATTERNS, TR_NAMESPACES, UK_REF_NS_PATTERN, PluginValidationDataExtension
+from ..PluginValidationDataExtension import SCHEMA_PATTERNS, TR_NAMESPACES, UK_REF_NS_PATTERN, ReportingPeriod, PluginValidationDataExtension
 
 
 def checkFileEncoding(modelXbrl: ModelXbrl) -> None:
@@ -181,17 +181,6 @@ def rule_main(
                             modelObject=mismatchIdentifierContexts,
                             identifiers=", ".join(sorted(set(c.entityIdentifier[1] for c in mismatchIdentifierContexts))))
 
-        mandatoryResult = pluginData.checkMandatoryElements(modelXbrl)
-        for element, period in mandatoryResult.missing:
-            if period is None:
-                modelXbrl.error("ROS:missingRequiredElements",
-                                _("Required element missing from document: %(element)s."),
-                                modelObject=modelXbrl, element=str(element), period="")
-            else:
-                modelXbrl.error("ROS:missingRequiredElements",
-                                _("Required element missing from document: %(element)s for the %(period)s."),
-                                modelObject=modelXbrl, element=str(element), period=period)
-
         rosFacts = [
             f for f in modelXbrl.facts
             if (f.parentElement.qname == qnXbrliXbrl
@@ -263,6 +252,43 @@ def rule_mandatory_EndDateForPeriodCoveredByReport(
             modelObject=val.modelXbrl,
             element=str(pluginData.endDateQn)
         )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_facts_check(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: Check that all mandatory concepts appear as valid, undimensionalized,
+    unhidden facts for their required reporting periods
+    """
+    currentPeriod, priorPeriod = pluginData.getReportingPeriods(val.modelXbrl)
+    if currentPeriod is None or priorPeriod is None:
+        return
+
+    required: list[tuple[qname, list[tuple[str, ReportingPeriod]]]] = []
+    for conceptQn in pluginData.currentAndPriorPeriodMandatoryQns:
+        required.append((conceptQn, [("current", currentPeriod), ("prior", priorPeriod)]))
+
+    for conceptQn in pluginData.currentPeriodMandatoryQns:
+        required.append((conceptQn, [("current", currentPeriod)]))
+
+    for conceptQn, periods in required:
+        eligible = [f for f in pluginData.facts(val.modelXbrl, conceptQn) if pluginData.isEligibleFact(f, requireUnhidden=True)]
+        for periodName, period in periods:
+            if not any(pluginData.factMatchesPeriod(f, period) for f in eligible):
+                yield Validation.error(
+                    "ROS:missingRequiredElements",
+                    _("Required element missing from document: %(element)s for the %(period)s."),
+                    modelObject=val.modelXbrl,
+                    element=str(conceptQn),
+                    period=period.label(periodName)
+                )
 
 
 @validation(
