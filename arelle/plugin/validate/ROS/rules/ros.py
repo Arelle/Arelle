@@ -184,7 +184,7 @@ def rule_main(
                             modelObject=mismatchIdentifierContexts,
                             identifiers=", ".join(sorted(set(c.entityIdentifier[1] for c in mismatchIdentifierContexts))))
 
-        mandatoryResult = pluginData.checkMandatoryElements(modelXbrl, nsMap, hasCRO)
+        mandatoryResult = pluginData.checkMandatoryElements(modelXbrl, hasCRO)
         for element, dates in mandatoryResult.conflictingDates:
             modelXbrl.error("ROS:conflictingPeriodDates",
                             _("Conflicting values found for %(element)s: %(dates)s."),

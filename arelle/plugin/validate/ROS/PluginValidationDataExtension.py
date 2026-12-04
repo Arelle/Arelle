@@ -4,7 +4,6 @@ See COPYRIGHT.md for copyright information.
 
 from __future__ import annotations
 import regex as re
-from collections.abc import Mapping
 from dataclasses import field
 from datetime import date, datetime
 from typing import Any
@@ -54,39 +53,6 @@ TR_NAMESPACES = {
 }
 
 
-CURRENT_AND_PRIOR_PERIOD_ELEMENTS = "CURRENT_AND_PRIOR_PERIOD_ELEMENTS"
-CURRENT_PERIOD_ELEMENTS = "CURRENT_PERIOD_ELEMENTS"
-START_DATE_ELEMENT = "START_DATE_ELEMENT"
-END_DATE_ELEMENT = "END_DATE_ELEMENT"
-CRO_NUMBER_ELEMENT = "CRO_NUMBER_ELEMENT"
-
-MANDATORY_ELEMENTS = {
-    # valid, unhidden, undimensionalized fact for both the current and prior reporting period
-    CURRENT_AND_PRIOR_PERIOD_ELEMENTS: [
-        ("ie-dpl", "DPLTurnoverRevenue"),
-        ("ie-dpl", "DPLGovernmentGrantIncome"),
-        ("ie-dpl", "DPLOtherOperatingIncome"),
-        ("ie-dpl", "DPLGrossProfitLoss"),
-        ("ie-dpl", "DPLStaffCostsEmployeeBenefitsExpense"),
-        ("ie-dpl", "DPLSubcontractorCosts"),
-        ("ie-dpl", "DPLProfitLossBeforeTax"),
-        ("core", "Equity")
-    ],
-
-    # valid, unhidden, undimensionalized fact for the current reporting period only
-    CURRENT_PERIOD_ELEMENTS: [
-        ("bus", "EntityCurrentLegalOrRegisteredName")
-    ],
-
-    # valid, undimensionalized fact must exist; may be hidden, no period check.
-    CRO_NUMBER_ELEMENT: ("ie-common", "CompaniesRegistrationOfficeNumber"),
-
-    # valid, undimensionalized fact must exist; start may be hidden, end can not be hidden
-    START_DATE_ELEMENT: ("bus", "StartDateForPeriodCoveredByReport"),
-    END_DATE_ELEMENT: ("bus", "EndDateForPeriodCoveredByReport"),
-}
-
-
 @dataclass(frozen=True)
 class ReportingPeriod:
     start: date
@@ -106,6 +72,12 @@ class MandatoryElementResult:
 
 @dataclass
 class PluginValidationDataExtension(PluginData):
+    currentAndPriorPeriodMandatoryQns: frozenset[QName] | None
+    currentPeriodMandatoryQns: frozenset[QName] | None
+    croNumberQn: QName
+    startDateQn: QName
+    endDateQn: QName
+
     _filingTypes: set[str] | None = None
     _unexpectedTaxonomyReferences: set[str] | None = None
     _numIxDocs: int | None = None
@@ -146,38 +118,25 @@ class PluginValidationDataExtension(PluginData):
     def checkMandatoryElements(
             self,
             modelXbrl: ModelXbrl,
-            nsMap: Mapping[str, str],
             hasCRO: bool,
     ) -> MandatoryElementResult:
-        mandatory = {}
-        for mandatoryType, elements in MANDATORY_ELEMENTS.items():
-            if isinstance(elements, list):
-                mandatory[mandatoryType] = []
-                for element in elements:
-                    if element[0] in nsMap:
-                        ns = nsMap[element[0]]
-                        mandatory[mandatoryType].append(qname(ns, element[0] + ":" + element[1]))
-            if isinstance(elements, tuple):
-                if elements[0] in nsMap:
-                    ns = nsMap[elements[0]]
-                    mandatory[mandatoryType] = qname(ns, elements[0] + ":" + elements[1])
-
         result = MandatoryElementResult()
 
-        mandatoryCRONumberElement = mandatory.get(CRO_NUMBER_ELEMENT)
-        if hasCRO and mandatoryCRONumberElement is not None and not any(self._isEligibleFact(f, requireUnhidden=False) for f in self._facts(modelXbrl, mandatoryCRONumberElement)):
-            result.missing.append((mandatoryCRONumberElement, None))
+        if hasCRO and self.croNumberQn is not None and not any(self._isEligibleFact(f, requireUnhidden=False) for f in self._facts(modelXbrl, self.croNumberQn)):
+            result.missing.append((self.croNumberQn, None))
 
-        currentPeriod, priorPeriod = self._getReportingPeriods(modelXbrl, mandatory, result)
+        currentPeriod, priorPeriod = self._getReportingPeriods(modelXbrl, result)
 
         if currentPeriod is None or priorPeriod is None:
             return result
 
         required: list[tuple[qname, list[tuple[str, ReportingPeriod]]]] = []
-        for concept in mandatory.get(CURRENT_AND_PRIOR_PERIOD_ELEMENTS, []):
+        for concept in self.currentAndPriorPeriodMandatoryQns:
             required.append((concept, [("current", currentPeriod), ("prior", priorPeriod)]))
-        for concept in mandatory.get(CURRENT_PERIOD_ELEMENTS, []):
+
+        for concept in self.currentPeriodMandatoryQns:
             required.append((concept, [("current", currentPeriod)]))
+
         for concept, periods in required:
             eligible = [f for f in self._facts(modelXbrl, concept) if self._isEligibleFact(f, requireUnhidden=True)]
             for periodName, period in periods:
@@ -188,41 +147,38 @@ class PluginValidationDataExtension(PluginData):
     def _getReportingPeriods(
             self,
             modelXbrl: ModelXbrl,
-            mandatoryElements: dict[str, list[QName] | QName],
             result: MandatoryElementResult,
     ) -> tuple[ReportingPeriod | None, ReportingPeriod | None]:
         startDates: set[date] = set()
         endDates: set[date] = set()
 
-        startDateElement = mandatoryElements.get(START_DATE_ELEMENT)
         eligibleStarts = [
-            d for f in self._facts(modelXbrl, startDateElement)
+            d for f in self._facts(modelXbrl, self.startDateQn)
             if self._isEligibleFact(f, requireUnhidden=False)
                and (d := self._dateValue(f)) is not None
         ]
-        if not eligibleStarts and startDateElement is not None:
-            result.missing.append((startDateElement, None))
+        if not eligibleStarts and self.startDateQn is not None:
+            result.missing.append((self.startDateQn, None))
         startDates.update(eligibleStarts)
 
-        endDateElement = mandatoryElements.get(END_DATE_ELEMENT)
         eligibleEnds = [
-            d for f in self._facts(modelXbrl, endDateElement)
+            d for f in self._facts(modelXbrl, self.endDateQn)
             if self._isEligibleFact(f, requireUnhidden=True)
                and (d := self._dateValue(f)) is not None
                and f.context.isInstantPeriod
                and f.context.instantDate == d
         ]
-        if not eligibleEnds and endDateElement is not None:
-            result.missing.append((endDateElement, None))
+        if not eligibleEnds and self.endDateQn is not None:
+            result.missing.append((self.endDateQn, None))
         endDates.update(eligibleEnds)
 
         conflict = False
         if len(startDates) > 1:
             conflict = True
-            result.conflictingDates.append((startDateElement, sorted(startDates)))
+            result.conflictingDates.append((self.startDateQn, sorted(startDates)))
         if len(endDates) > 1:
             conflict = True
-            result.conflictingDates.append((endDateElement, sorted(endDates)))
+            result.conflictingDates.append((self.endDateQn, sorted(endDates)))
 
         if conflict or len(startDates) != 1 or len(endDates) != 1:
             return None, None
