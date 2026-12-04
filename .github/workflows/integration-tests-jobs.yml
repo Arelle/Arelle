@@ -2,6 +2,11 @@ name: Integration Test Jobs
 
 on:
   workflow_call:
+    inputs:
+      private:
+        description: 'Run the tests that need the private S3 bucket instead of the public tests'
+        required: true
+        type: boolean
     secrets:
       AWS_ACCESS_KEY:
         required: false
@@ -13,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: {}
     outputs:
-      matrix: ${{ steps.build-conformance-suite-matrix.outputs.matrix }}
+      matrix: ${{ steps.filter-matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -28,12 +33,17 @@ jobs:
           repository_full_name: ${{ github.event.pull_request.head.repo.full_name }}
       - id: build-conformance-suite-matrix
         uses: ./.github/actions/get_conformance_suites_matrix
+      - id: filter-matrix
+        env:
+          MATRIX: ${{ steps.build-conformance-suite-matrix.outputs.matrix }}
+          PRIVATE: ${{ inputs.private }}
+        run: echo "matrix=$(jq -c --argjson private "$PRIVATE" '[.[] | select((.environment == "integration-tests") == $private)]' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
 
   find-test-scripts:
     runs-on: ubuntu-24.04
     permissions: {}
     outputs:
-      matrix: ${{ steps.build-test-script-matrix.outputs.matrix }}
+      matrix: ${{ steps.filter-matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -46,6 +56,11 @@ jobs:
           repository_full_name: ${{ github.event.pull_request.head.repo.full_name }}
       - id: build-test-script-matrix
         uses: ./.github/actions/get_test_scripts_matrix
+      - id: filter-matrix
+        env:
+          MATRIX: ${{ steps.build-test-script-matrix.outputs.matrix }}
+          PRIVATE: ${{ inputs.private }}
+        run: echo "matrix=$(jq -c --argjson private "$PRIVATE" '[.[] | select((.environment == "integration-tests") == $private)]' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
 
   run-conformance-suite:
     name: ${{ matrix.test.short_name }}${{ matrix.test.shard && format(':{0}', matrix.test.shard) || '' }} - ${{ matrix.test.os }} - ${{ matrix.test.python_version }}
@@ -55,9 +70,7 @@ jobs:
       fail-fast: false
       matrix:
         test: ${{ fromJson(needs.find-conformance-suites.outputs.matrix) }}
-    environment: ${{ matrix.test.environment == 'integration-tests' && 'integration-tests' || 'none' }}
-    permissions:
-      id-token: write
+    environment: ${{ inputs.private && 'integration-tests' || 'none' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -69,13 +82,13 @@ jobs:
           commit_sha: ${{ github.event.pull_request.head.sha }}
           repository_full_name: ${{ github.event.pull_request.head.repo.full_name }}
       - name: Configure AWS Credentials
-        if: ${{ matrix.test.environment == 'integration-tests' && github.repository == 'Arelle/Arelle' }}
+        if: ${{ inputs.private && github.repository == 'Arelle/Arelle' }}
         uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::663511558366:role/w-arelle-oidc-role
           aws-region: us-east-1
       - name: Configure AWS Credentials (Fork)
-        if: ${{ matrix.test.environment == 'integration-tests' && github.repository != 'Arelle/Arelle' }}
+        if: ${{ inputs.private && github.repository != 'Arelle/Arelle' }}
         uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
@@ -97,9 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         test: ${{ fromJson(needs.find-test-scripts.outputs.matrix) }}
-    environment: ${{ matrix.test.environment == 'integration-tests' && 'integration-tests' || 'none' }}
-    permissions:
-      id-token: write
+    environment: ${{ inputs.private && 'integration-tests' || 'none' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -111,13 +122,13 @@ jobs:
           commit_sha: ${{ github.event.pull_request.head.sha }}
           repository_full_name: ${{ github.event.pull_request.head.repo.full_name }}
       - name: Configure AWS Credentials
-        if: ${{ matrix.test.environment == 'integration-tests' && github.repository == 'Arelle/Arelle' }}
+        if: ${{ inputs.private && github.repository == 'Arelle/Arelle' }}
         uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: arn:aws:iam::663511558366:role/w-arelle-oidc-role
           aws-region: us-east-1
       - name: Configure AWS Credentials (Fork)
-        if: ${{ matrix.test.environment == 'integration-tests' && github.repository != 'Arelle/Arelle' }}
+        if: ${{ inputs.private && github.repository != 'Arelle/Arelle' }}
         uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
