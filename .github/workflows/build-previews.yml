@@ -38,7 +38,11 @@ jobs:
     with:
       edgar_ref: ${{ inputs.edgar_ref }}
       xule_ref: ${{ inputs.xule_ref }}
-    secrets: inherit
+    secrets:
+      MAC_BUILD_CERTIFICATE_BASE64: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64 }}
+      MAC_BUILD_CERTIFICATE_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_PASSWORD: ${{ secrets.MAC_BUILD_NOTARIZATION_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_USERNAME: ${{ secrets.MAC_BUILD_NOTARIZATION_USERNAME }}
 
   build-macos-x64:
     name: Build macOS x64
@@ -48,7 +52,11 @@ jobs:
       xule_ref: ${{ inputs.xule_ref }}
       macos_version: 15-intel
       python_architecture: x64
-    secrets: inherit
+    secrets:
+      MAC_BUILD_CERTIFICATE_BASE64: ${{ secrets.MAC_BUILD_CERTIFICATE_BASE64 }}
+      MAC_BUILD_CERTIFICATE_PASSWORD: ${{ secrets.MAC_BUILD_CERTIFICATE_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_PASSWORD: ${{ secrets.MAC_BUILD_NOTARIZATION_PASSWORD }}
+      MAC_BUILD_NOTARIZATION_USERNAME: ${{ secrets.MAC_BUILD_NOTARIZATION_USERNAME }}
 
   build-windows:
     name: Build Windows

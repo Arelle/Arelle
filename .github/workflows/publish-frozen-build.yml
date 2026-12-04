@@ -15,6 +15,11 @@ on:
         description: 'Build alias (no version info) used as a download link on arelle.org.'
         required: true
         type: string
+    secrets:
+      OSS_ACCESS_KEY_ID:
+        required: true
+      OSS_ACCESS_KEY_SECRET:
+        required: true
 
 permissions: {}
 

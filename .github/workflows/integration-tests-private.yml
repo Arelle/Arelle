@@ -1,0 +1,37 @@
+name: Run Private Integration Tests
+
+on:
+  workflow_dispatch:
+  pull_request_target:
+    paths:
+      - '**.py'
+      - '**.pyw'
+      - '.github/actions/get_conformance_suites_matrix/**'
+      - '.github/actions/get_test_scripts_matrix/**'
+      - '.github/actions/install_plugins/**'
+      - '.github/actions/merge/**'
+      - '.github/actions/test_conformance_suite/**'
+      - '.github/actions/test_script/**'
+      - '.github/workflows/integration-tests-jobs.yml'
+      - '.github/workflows/integration-tests-private.yml'
+      - 'arelle/**'
+      - 'plugin-versions.json'
+      - 'requirements*.txt'
+      - 'tests/**'
+
+concurrency:
+  group: integration-tests-private-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  private:
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/integration-tests-jobs.yml
+    with:
+      private: true
+    secrets:
+      AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY }}
+      AWS_SECRET_KEY: ${{ secrets.AWS_SECRET_KEY }}
