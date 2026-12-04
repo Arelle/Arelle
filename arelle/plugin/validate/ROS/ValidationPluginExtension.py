@@ -55,7 +55,6 @@ class ValidationPluginExtension(ValidationPlugin):
             "CompaniesRegistrationOfficeNumber", validateXbrl.modelXbrl.prefixedNamespaces[PREFIX_COMMON], PREFIX_COMMON
         ) if PREFIX_COMMON in validateXbrl.modelXbrl.prefixedNamespaces else None
 
-        # valid, undimensionalized fact must exist; start may be hidden, end can not be hidden
         startDateElement = QName.fromParts(
             "StartDateForPeriodCoveredByReport", validateXbrl.modelXbrl.prefixedNamespaces[PREFIX_BUS], PREFIX_BUS
         ) if PREFIX_BUS in validateXbrl.modelXbrl.prefixedNamespaces else None

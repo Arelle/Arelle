@@ -228,6 +228,51 @@ def rule_main(
 @validation(
     hook=ValidationHook.XBRL_FINALLY,
 )
+def rule_mandatory_StartDateForPeriodCoveredByReport(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: StartDateForPeriodCoveredByReport must exist as a valid, undimensionalized fact
+    """
+    eligibleStarts = pluginData.getEligibleStartDates(val.modelXbrl)
+    if not eligibleStarts and pluginData.startDateQn is not None:
+        yield Validation.error(
+            "ROS:missingRequiredElements",
+            _("Required element missing from document: %(element)s."),
+            modelObject=val.modelXbrl,
+            element=str(pluginData.startDateQn)
+        )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_EndDateForPeriodCoveredByReport(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: EndDateForPeriodCoveredByReport must exist as a valid,
+    undimensionalized and unhidden fact
+    """
+    eligibleEnds = pluginData.getEligibleEndDates(val.modelXbrl)
+    if not eligibleEnds and pluginData.endDateQn is not None:
+        yield Validation.error(
+            "ROS:missingRequiredElements",
+            _("Required element missing from document: %(element)s."),
+            modelObject=val.modelXbrl,
+            element=str(pluginData.endDateQn)
+        )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
 def rule_mandatory_CompaniesRegistrationOfficeNumber(
         pluginData: PluginValidationDataExtension,
         val: ValidateXbrl,
@@ -235,7 +280,7 @@ def rule_mandatory_CompaniesRegistrationOfficeNumber(
         **kwargs: Any,
 ) -> Iterable[Validation]:
     """
-    ROS: ROS:missingRequiredElements: CompaniesRegistrationOfficeNumber must exist as a valid undimensionalized fact if
+    ROS: ROS:missingRequiredElements: CompaniesRegistrationOfficeNumber must exist as a valid, undimensionalized fact if
     the entity identifier schema is http://www.cro.ie/
     """
     hasCRO = False

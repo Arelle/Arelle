@@ -6,6 +6,7 @@ from __future__ import annotations
 import regex as re
 from dataclasses import field
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any
 from arelle.ModelValue import QName, qname
 from arelle.XbrlConst import qnIXbrl11Hidden
@@ -82,6 +83,10 @@ class PluginValidationDataExtension(PluginData):
     _unexpectedTaxonomyReferences: set[str] | None = None
     _numIxDocs: int | None = None
 
+    # Identity hash for caching.
+    def __hash__(self) -> int:
+        return id(self)
+
     def filingTypeInformation(self, modelXbrl: ModelXbrl) -> None:
         filingTypes = set()
         unexpectedTaxonomyReferences = set()
@@ -145,24 +150,10 @@ class PluginValidationDataExtension(PluginData):
         startDates: set[date] = set()
         endDates: set[date] = set()
 
-        eligibleStarts = [
-            d for f in self.facts(modelXbrl, self.startDateQn)
-            if self.isEligibleFact(f, requireUnhidden=False)
-               and (d := self._dateValue(f)) is not None
-        ]
-        if not eligibleStarts and self.startDateQn is not None:
-            result.missing.append((self.startDateQn, None))
+        eligibleStarts = self.getEligibleStartDates(modelXbrl)
         startDates.update(eligibleStarts)
 
-        eligibleEnds = [
-            d for f in self.facts(modelXbrl, self.endDateQn)
-            if self.isEligibleFact(f, requireUnhidden=True)
-               and (d := self._dateValue(f)) is not None
-               and f.context.isInstantPeriod
-               and f.context.instantDate == d
-        ]
-        if not eligibleEnds and self.endDateQn is not None:
-            result.missing.append((self.endDateQn, None))
+        eligibleEnds = self.getEligibleEndDates(modelXbrl)
         endDates.update(eligibleEnds)
 
         conflict = False
@@ -182,6 +173,23 @@ class PluginValidationDataExtension(PluginData):
             ReportingPeriod(startDate, endDate),
             ReportingPeriod(self._minusOneYear(startDate), self._minusOneYear(endDate))
         )
+
+    @lru_cache(1)
+    def getEligibleStartDates(self, modelXbrl: ModelXbrl) -> list[date]:
+        return [
+            d for f in self.facts(modelXbrl, self.startDateQn)
+            if self.isEligibleFact(f, requireUnhidden=False) and (d := self._dateValue(f)) is not None
+        ]
+
+    @lru_cache(1)
+    def getEligibleEndDates(self, modelXbrl: ModelXbrl) -> list[date]:
+        return [
+            d for f in self.facts(modelXbrl, self.endDateQn)
+            if self.isEligibleFact(f, requireUnhidden=True)
+               and (d := self._dateValue(f)) is not None
+               and f.context.isInstantPeriod
+               and f.context.instantDate == d
+        ]
 
     def isEligibleFact(self, fact: Any, requireUnhidden: bool) -> bool:
         """Fact is valid, non-nil (zero is fine), undimensioned and, if required, not hidden."""
