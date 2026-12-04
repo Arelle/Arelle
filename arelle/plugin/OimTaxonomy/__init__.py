@@ -273,7 +273,7 @@ def loadOIMTaxonomy(
                 documentEncoding="utf-8",
             )
             schemaDoc.inDTS = True
-            xbrlDts = castToDts(modelXbrl, isReport)  # type: ignore[no-untyped-call]
+            xbrlDts = castToDts(modelXbrl, isReport)
         else:  # API implementation
             xbrlDts = createXbrlDts(
                 cntlr.modelManager,

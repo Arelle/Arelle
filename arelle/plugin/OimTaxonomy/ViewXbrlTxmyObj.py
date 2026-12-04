@@ -123,7 +123,7 @@ class ViewXbrlTxmyObj(ViewWinTree.ViewTree):
             (XbrlConst.xbrli, XbrlConst.link, XbrlConst.xlink, XbrlConst.xl,
              XbrlConst.xbrldt,
              XbrlConst.xhtml))
-        for obj in self.xbrlDts.filterNamedObjects(self.objClass, role, lang):  # type: ignore[no-untyped-call]  # this is a yield generator
+        for obj in self.xbrlDts.filterNamedObjects(self.objClass, role, lang):  # this is a yield generator
             propName = self.propNameTypes[0][0]
             node = self.treeView.insert("", "end",
                                         f"_{self.id}_{obj.dtsObjectIndex}",
@@ -173,7 +173,7 @@ class ViewXbrlTxmyObj(ViewWinTree.ViewTree):
     def viewGroupContent(self, parentNode: str, nodeNum: int, obj: XbrlGroup) -> None:
         # related content for the Group object are under tagged content
         for relatedObjQn in self.xbrlDts.groupContents.get(obj.name, ()):
-            relatedObj = self.xbrlDts.namedObjects.get(relatedObjQn)  # type: ignore[call-overload]
+            relatedObj = self.xbrlDts.namedObjects.get(relatedObjQn)
             if relatedObj is not None:
                 node = self.viewProps(parentNode, nodeNum, relatedObj)
                 nodeNum += 1
@@ -209,7 +209,7 @@ class ViewXbrlTxmyObj(ViewWinTree.ViewTree):
 
     def viewRelationships(self, parentNode: str, nodeNum: int, obj: XbrlRelationshipSet, relObj: XbrlRelationship, visited: set[QName]) -> None:
         target = relObj.target
-        qnObj = self.xbrlDts.namedObjects.get(target)  # type: ignore[call-overload]
+        qnObj = self.xbrlDts.namedObjects.get(target)
         if qnObj is not None:
             loop = target in visited
             txt = str(self.xbrlDts.labelValue(relObj.target, self.labelrole, self.lang))  # type: ignore[arg-type]
