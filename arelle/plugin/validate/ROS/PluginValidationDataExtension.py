@@ -67,8 +67,6 @@ class ReportingPeriod:
 class MandatoryElementResult:
     # (element, period description or None when the requirement has no period)
     missing: list[tuple[QName, str | None]] = field(default_factory=list)
-    # (element, conflicting values)
-    conflictingDates: list[tuple[QName, list[date]]] = field(default_factory=list)
 
 
 @dataclass
@@ -147,49 +145,35 @@ class PluginValidationDataExtension(PluginData):
             modelXbrl: ModelXbrl,
             result: MandatoryElementResult,
     ) -> tuple[ReportingPeriod | None, ReportingPeriod | None]:
-        startDates: set[date] = set()
-        endDates: set[date] = set()
-
         eligibleStarts = self.getEligibleStartDates(modelXbrl)
-        startDates.update(eligibleStarts)
-
         eligibleEnds = self.getEligibleEndDates(modelXbrl)
-        endDates.update(eligibleEnds)
 
-        conflict = False
-        if len(startDates) > 1:
-            conflict = True
-            result.conflictingDates.append((self.startDateQn, sorted(startDates)))
-        if len(endDates) > 1:
-            conflict = True
-            result.conflictingDates.append((self.endDateQn, sorted(endDates)))
-
-        if conflict or len(startDates) != 1 or len(endDates) != 1:
+        if len(eligibleStarts) != 1 or len(eligibleEnds) != 1:
             return None, None
 
-        startDate = next(iter(startDates))
-        endDate = next(iter(endDates))
+        startDate = next(iter(eligibleStarts))
+        endDate = next(iter(eligibleEnds))
         return (
             ReportingPeriod(startDate, endDate),
             ReportingPeriod(self._minusOneYear(startDate), self._minusOneYear(endDate))
         )
 
     @lru_cache(1)
-    def getEligibleStartDates(self, modelXbrl: ModelXbrl) -> list[date]:
-        return [
+    def getEligibleStartDates(self, modelXbrl: ModelXbrl) -> set[date]:
+        return set(
             d for f in self.facts(modelXbrl, self.startDateQn)
             if self.isEligibleFact(f, requireUnhidden=False) and (d := self._dateValue(f)) is not None
-        ]
+        )
 
     @lru_cache(1)
-    def getEligibleEndDates(self, modelXbrl: ModelXbrl) -> list[date]:
-        return [
+    def getEligibleEndDates(self, modelXbrl: ModelXbrl) -> set[date]:
+        return set(
             d for f in self.facts(modelXbrl, self.endDateQn)
             if self.isEligibleFact(f, requireUnhidden=True)
                and (d := self._dateValue(f)) is not None
                and f.context.isInstantPeriod
                and f.context.instantDate == d
-        ]
+        )
 
     def isEligibleFact(self, fact: Any, requireUnhidden: bool) -> bool:
         """Fact is valid, non-nil (zero is fine), undimensioned and, if required, not hidden."""

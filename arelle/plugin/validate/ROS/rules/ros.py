@@ -182,11 +182,6 @@ def rule_main(
                             identifiers=", ".join(sorted(set(c.entityIdentifier[1] for c in mismatchIdentifierContexts))))
 
         mandatoryResult = pluginData.checkMandatoryElements(modelXbrl)
-        for element, dates in mandatoryResult.conflictingDates:
-            modelXbrl.error("ROS:conflictingPeriodDates",
-                            _("Conflicting values found for %(element)s: %(dates)s."),
-                            modelObject=modelXbrl, element=str(element),
-                            dates=", ".join(d.isoformat() for d in dates))
         for element, period in mandatoryResult.missing:
             if period is None:
                 modelXbrl.error("ROS:missingRequiredElements",
