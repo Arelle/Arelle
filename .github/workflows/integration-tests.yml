@@ -29,12 +29,3 @@ jobs:
     uses: ./.github/workflows/integration-tests-jobs.yml
     with:
       private: false
-  private:
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/integration-tests-jobs.yml
-    with:
-      private: true
-    secrets:
-      AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY }}
-      AWS_SECRET_KEY: ${{ secrets.AWS_SECRET_KEY }}
