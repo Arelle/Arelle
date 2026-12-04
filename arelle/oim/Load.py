@@ -14,7 +14,7 @@ import sys
 import time
 import traceback
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from types import MappingProxyType
 from math import log10
 from typing import IO, TYPE_CHECKING, Any, Iterable
@@ -119,37 +119,24 @@ XMLLANG = "{http://www.w3.org/XML/1998/namespace}lang"
 NSReservedAliasURIs = {
     "xbrl": nsOims,
     "xs": (XbrlConst.xsd,),
-    "enum2": XbrlConst.enum2s,
-    # "oimce": nsOimCes,
     "xbrli": (XbrlConst.xbrli,),
-    "xs": (XbrlConst.xsd,),
     "utr": (XbrlConst.utr,),
     "iso4217": (XbrlConst.iso4217,),
-    # "xbrle":  [ns + "/error" for ns in nsOims],
-    # "xbrlxe": [ns + "/xbrl-xml/error" for ns in nsOims]
-    }
-JSONNSReservedAliasURIs: dict[str, list[str]] = {
-    # xbrlje no longer reserved, issue #381
-    # "xbrlje": [ns + "/xbrl-json/error" for ns in nsOims],
-    }
-CSVNSReservedAliasURIs = {
-    "xbrlce": [ns + "/xbrl-csv/error" for ns in nsOims],
-    }
-JSONNSReservedURIAliases: dict[str, str] = {}  # #381 no longer reserved - dict((ns + "/xbrl-json/error", "xbrlje") for ns in nsOims)
-CSVNSReservedURIAliases = dict((ns + "/xbrl-csv/error", "xbrlce") for ns in nsOims)
-NSReservedAliasURIPrefixes: dict[str, str] = {  # for starts-with checking
-    # "dtr-type": "http://www.xbrl.org/dtr/type/",
-    }
-NSReservedURIAlias: dict[str, str] = {}
+}
+NSReservedURIAlias = {
+    uri: alias
+    for alias, uris in NSReservedAliasURIs.items()
+    for uri in uris
+}
 
 OIMDefaultContextElement = "scenario"
-OIMReservedAliasURIs = {
-    # "namespaces": NSReservedAliasURIs,  -- generated at load time
+OIMReservedAliasURIs: Mapping[str, Mapping[str, tuple[str, ...] | str]] = {
+    "namespaces": NSReservedAliasURIs,
     "linkTypes": reservedLinkTypesAndGroups,
     "linkGroups": reservedLinkTypesAndGroups
     }
 OIMReservedURIAlias = {
-    # "namespaces": NSReservedURIAlias, -- generated at load time
+    "namespaces": NSReservedURIAlias,
     "linkTypes": reservedLinkTypeAndGroupAliases,
     "linkGroups": reservedLinkTypeAndGroupAliases
     }
@@ -1262,20 +1249,12 @@ def _loadFromOIM(
         if isJSON:
             errPrefix = "xbrlje"
             valErrPrefix = "xbrlje"
-            OIMReservedAliasURIs["namespaces"] = NSReservedAliasURIs.copy()  # type: ignore[assignment]
-            OIMReservedAliasURIs["namespaces"].update(JSONNSReservedAliasURIs)  # type: ignore[arg-type]
-            OIMReservedURIAlias["namespaces"] = NSReservedURIAlias.copy()
-            OIMReservedURIAlias["namespaces"].update(JSONNSReservedURIAliases)
             factItems = oimObject.get("facts", {}).items()
             footnotes = oimObject.get("facts", {}).values()  # shares this object
             canonicalValuesFeature = featuresDict.get("xbrl:canonicalValues") in (True, "true")
         else:  # isCSVorXL
             errPrefix = "xbrlce"
             valErrPrefix = "xbrlce"
-            OIMReservedAliasURIs["namespaces"] = NSReservedAliasURIs.copy()  # type: ignore[assignment]
-            OIMReservedAliasURIs["namespaces"].update(CSVNSReservedAliasURIs)  # type: ignore[arg-type]
-            OIMReservedURIAlias["namespaces"] = NSReservedURIAlias.copy()
-            OIMReservedURIAlias["namespaces"].update(CSVNSReservedURIAliases)
             reportDimensions = oimObject.get("dimensions", EMPTY_DICT)
             reportDecimals = oimObject.get("decimals", None)
             reportParameters = oimObject.get("parameters", {})  # fresh empty dict because csv-loaded parameters get added
@@ -1336,10 +1315,6 @@ def _loadFromOIM(
                       modelObject=modelXbrl, feature=featureSQName)
 
         # check maps
-        for alias, uris in NSReservedAliasURIs.items():
-            for uri in uris:
-                NSReservedURIAlias[uri] = alias
-
         for map in ("namespaces", "linkTypes", "linkGroups"):
             for key, value in oimDocumentInfo.get(map, EMPTY_DICT).items():
                 if key in OIMReservedAliasURIs[map] and value not in OIMReservedAliasURIs[map][key]:
