@@ -16,7 +16,7 @@ from arelle.ModelDocumentType import ModelDocumentType
 from arelle.ModelInstanceObject import ModelFact
 from arelle.ModelValue import QName
 from arelle.ValidateDuplicateFacts import DuplicateType
-from arelle.XbrlConst import xhtml
+from arelle.XbrlConst import ixbrlAll, xhtml
 from arelle.typing import TypeGetText
 from arelle.ValidateXbrl import ValidateXbrl
 from arelle.utils.Contexts import ContextHashKey
@@ -1803,3 +1803,73 @@ def rule_fr118(
             msg=_("Fields that appear in the other rendering dimension must also appear in the reported dimension with a different scale."),
             modelObject=invalidFacts,
         )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+    disclosureSystems=ARL_DISCLOSURE_SYSTEMS,
+)
+def rule_fr120(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    DBA.FR120: Only concepts on the Erhvervsstyrelsen hidden-element accept list
+    may be hidden. gsd:ReportingPeriodStartDate and gsd:ReportingPeriodEndDate
+    are allowed only with member
+    RegisteredReportingPeriodDeviatingFromReportedReportingPeriodDueArbitraryDatesMember.
+    """
+
+
+    def _isInIxHidden(fact: ModelFact) -> bool:
+        """True when *fact* is nested inside an Inline XBRL ``hidden`` element."""
+        parent = fact.getparent()
+        while parent is not None:
+            if parent.localName == "hidden" and parent.namespaceURI in ixbrlAll:
+                return True
+            parent = parent.getparent()
+        return False
+
+
+    def _conceptName(fact: ModelFact) -> str:
+        qname = fact.qname
+        if qname is None:
+            return ""
+        return str(qname)
+
+
+    def _isAllowedHiddenFact(
+            fact: ModelFact,
+            pluginData: PluginValidationDataExtension,
+    ) -> bool:
+        qname = fact.qname
+        if qname in pluginData.allowedHiddenConceptQns:
+            return True
+        context = fact.context
+        if context is None or qname not in {
+            pluginData.reportingPeriodStartDateQn,
+            pluginData.reportingPeriodEndDateQn,
+        }:
+            return False
+        member = context.qnameDims.get(pluginData.typeOfReportingPeriodDimensionQn)
+        return (
+                member is not None
+                and member.memberQname == pluginData.registeredReportingPeriodDeviatingFromReportedReportingPeriodDueArbitraryDatesMemberQn
+        )
+
+    unallowedFacts = [
+        fact
+        for fact in val.modelXbrl.facts
+        if _isInIxHidden(fact) and not _isAllowedHiddenFact(fact, pluginData)
+    ]
+    if not unallowedFacts:
+        return
+    concepts = ", ".join(sorted({_conceptName(fact) for fact in unallowedFacts}))
+    yield Validation.warning(
+        codes="DBA.FR120",
+        msg=_("The following concepts are not allowed to be hidden: %(concepts)s."),
+        modelObject=unallowedFacts,
+        concepts=concepts,
+    )
