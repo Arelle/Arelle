@@ -51,7 +51,6 @@ class ValidationPluginExtension(ValidationPlugin):
             ] if prefix in validateXbrl.modelXbrl.prefixedNamespaces
         )
 
-        # valid, undimensionalized fact must exist; may be hidden, no period check.
         croNumberElement = QName.fromParts(
             "CompaniesRegistrationOfficeNumber", validateXbrl.modelXbrl.prefixedNamespaces[PREFIX_COMMON], PREFIX_COMMON
         ) if PREFIX_COMMON in validateXbrl.modelXbrl.prefixedNamespaces else None

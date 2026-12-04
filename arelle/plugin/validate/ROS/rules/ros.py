@@ -156,7 +156,6 @@ def rule_main(
                                   modelObject=modelXbrl)
 
         schemeEntityIds = set()
-        hasCRO = False
         unsupportedSchemeContexts = []
         mismatchIdentifierContexts = []
         for context in modelXbrl.contexts.values():
@@ -166,8 +165,6 @@ def rule_main(
                 unsupportedSchemeContexts.append(context)
             elif not SCHEMA_PATTERNS[scheme].match(entityId):
                 mismatchIdentifierContexts.append(context)
-            if scheme == "http://www.cro.ie/":
-                hasCRO = True
 
         if len(schemeEntityIds) > 1:
             modelXbrl.error("ROS:differentContextEntityIdentifiers",
@@ -184,7 +181,7 @@ def rule_main(
                             modelObject=mismatchIdentifierContexts,
                             identifiers=", ".join(sorted(set(c.entityIdentifier[1] for c in mismatchIdentifierContexts))))
 
-        mandatoryResult = pluginData.checkMandatoryElements(modelXbrl, hasCRO)
+        mandatoryResult = pluginData.checkMandatoryElements(modelXbrl)
         for element, dates in mandatoryResult.conflictingDates:
             modelXbrl.error("ROS:conflictingPeriodDates",
                             _("Conflicting values found for %(element)s: %(dates)s."),
@@ -226,6 +223,35 @@ def rule_main(
                                 values=", ".join(strTruncate(f.value, 64) for f in fList))
     modelXbrl.profileActivity(_statusMsg, minTimeToShow=0.0)
     modelXbrl.modelManager.showStatus(None)
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_CompaniesRegistrationOfficeNumber(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: CompaniesRegistrationOfficeNumber must exist as a valid undimensionalized fact if
+    the entity identifier schema is http://www.cro.ie/
+    """
+    hasCRO = False
+    for context in val.modelXbrl.contexts.values():
+        if context.entityIdentifier[0] == "http://www.cro.ie/":
+            hasCRO = True
+            break
+    if (hasCRO and
+            pluginData.croNumberQn is not None and
+            not any(pluginData.isEligibleFact(f, requireUnhidden=False) for f in pluginData.facts(val.modelXbrl, pluginData.croNumberQn))):
+        yield Validation.error(
+            "ROS:missingRequiredElements",
+            _("Required element missing from document: %(element)s."),
+            modelObject=val.modelXbrl,
+            element=str(pluginData.croNumberQn)
+        )
 
 
 @validation(

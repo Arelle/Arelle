@@ -115,15 +115,8 @@ class PluginValidationDataExtension(PluginData):
             self.filingTypeInformation(modelXbrl)
         return self._unexpectedTaxonomyReferences
 
-    def checkMandatoryElements(
-            self,
-            modelXbrl: ModelXbrl,
-            hasCRO: bool,
-    ) -> MandatoryElementResult:
+    def checkMandatoryElements(self, modelXbrl: ModelXbrl) -> MandatoryElementResult:
         result = MandatoryElementResult()
-
-        if hasCRO and self.croNumberQn is not None and not any(self._isEligibleFact(f, requireUnhidden=False) for f in self._facts(modelXbrl, self.croNumberQn)):
-            result.missing.append((self.croNumberQn, None))
 
         currentPeriod, priorPeriod = self._getReportingPeriods(modelXbrl, result)
 
@@ -138,7 +131,7 @@ class PluginValidationDataExtension(PluginData):
             required.append((concept, [("current", currentPeriod)]))
 
         for concept, periods in required:
-            eligible = [f for f in self._facts(modelXbrl, concept) if self._isEligibleFact(f, requireUnhidden=True)]
+            eligible = [f for f in self.facts(modelXbrl, concept) if self.isEligibleFact(f, requireUnhidden=True)]
             for periodName, period in periods:
                 if not any(self._factMatchesPeriod(f, period) for f in eligible):
                     result.missing.append((concept, period.label(periodName)))
@@ -153,8 +146,8 @@ class PluginValidationDataExtension(PluginData):
         endDates: set[date] = set()
 
         eligibleStarts = [
-            d for f in self._facts(modelXbrl, self.startDateQn)
-            if self._isEligibleFact(f, requireUnhidden=False)
+            d for f in self.facts(modelXbrl, self.startDateQn)
+            if self.isEligibleFact(f, requireUnhidden=False)
                and (d := self._dateValue(f)) is not None
         ]
         if not eligibleStarts and self.startDateQn is not None:
@@ -162,8 +155,8 @@ class PluginValidationDataExtension(PluginData):
         startDates.update(eligibleStarts)
 
         eligibleEnds = [
-            d for f in self._facts(modelXbrl, self.endDateQn)
-            if self._isEligibleFact(f, requireUnhidden=True)
+            d for f in self.facts(modelXbrl, self.endDateQn)
+            if self.isEligibleFact(f, requireUnhidden=True)
                and (d := self._dateValue(f)) is not None
                and f.context.isInstantPeriod
                and f.context.instantDate == d
@@ -190,7 +183,7 @@ class PluginValidationDataExtension(PluginData):
             ReportingPeriod(self._minusOneYear(startDate), self._minusOneYear(endDate))
         )
 
-    def _isEligibleFact(self, fact: Any, requireUnhidden: bool) -> bool:
+    def isEligibleFact(self, fact: Any, requireUnhidden: bool) -> bool:
         """Fact is valid, non-nil (zero is fine), undimensioned and, if required, not hidden."""
         context = fact.context
         return (
@@ -225,7 +218,7 @@ class PluginValidationDataExtension(PluginData):
             return value
         return None
 
-    def _facts(self, modelXbrl: ModelXbrl, qname: QName) -> list[Any]:
+    def facts(self, modelXbrl: ModelXbrl, qname: QName) -> list[Any]:
         if qname is None:
             return []
         return [f for f in modelXbrl.factsByQname.get(qname, []) if f is not None]  # type: ignore[arg-type]
