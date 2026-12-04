@@ -387,7 +387,6 @@ module = [
     'arelle.plugin.OimTaxonomy.XbrlConcept',
     'arelle.plugin.OimTaxonomy.XbrlCube',
     'arelle.plugin.OimTaxonomy.XbrlDimension',
-    'arelle.plugin.OimTaxonomy.XbrlDts',
     'arelle.plugin.OimTaxonomy.XbrlEntity',
     'arelle.plugin.OimTaxonomy.XbrlGroup',
     'arelle.plugin.OimTaxonomy.XbrlImportedTaxonomy',

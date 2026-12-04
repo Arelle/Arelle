@@ -59,7 +59,7 @@ def validateValue(dts: XbrlDts, obj: XbrlObject, value: str, dataTypeQn: QName |
     dataTypeLn: str | None
     facets: dict[str, Any]
     if isinstance(dataTypeQn, QName):
-        dataTypeObj = dts.namedObjects.get(dataTypeQn)  # type: ignore[call-overload]
+        dataTypeObj = dts.namedObjects.get(dataTypeQn)
         if not isinstance(dataTypeObj, XbrlDataType):  # validity checked in owner object validations
             return
         dataTypeLn = dataTypeObj.xsBaseType(dts)  # type: ignore[no-untyped-call]
@@ -125,12 +125,12 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                       _("Concept %(name)s has invalid period type %(perType)s"),
                       xbrlObject=cncpt, name=cncpt.name, perType=perType)
         dataTypeQn = cncpt.dataType
-        if dataTypeQn not in dts.namedObjects or not isinstance(dts.namedObjects[dataTypeQn], XbrlDataType):  # type: ignore[index]
+        if dataTypeQn not in dts.namedObjects or not isinstance(dts.namedObjects[dataTypeQn], XbrlDataType):
             dts.error("oime:invalidDataTypeObject",
                       _("Concept %(name)s has invalid dataType %(dataType)s"),
                       xbrlObject=cncpt, name=cncpt.name, dataType=dataTypeQn)
         enumDomQn = cncpt.enumerationDomain
-        if enumDomQn and (enumDomQn not in dts.namedObjects or not isinstance(dts.namedObjects[enumDomQn], XbrlDomain)):  # type: ignore[index]
+        if enumDomQn and (enumDomQn not in dts.namedObjects or not isinstance(dts.namedObjects[enumDomQn], XbrlDomain)):
             dts.error("oime:invalidEnumerationDomainObject",
                       _("Concept %(name)s has invalid enumeration domain reference %(enumDomain)s"),
                       xbrlObject=cncpt, name=cncpt.name, enumDomain=enumDomQn)
@@ -141,14 +141,14 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
         assertObjectType(cubeObj, XbrlCube)
         name = cubeObj.name
         if cubeObj.cubeType and cubeObj.cubeType not in baseCubeTypes:
-            if not isinstance(dts.namedObjects.get(cubeObj.cubeType), XbrlCubeType):  # type: ignore[call-overload]
+            if not isinstance(dts.namedObjects.get(cubeObj.cubeType), XbrlCubeType):
                 dts.error("oimte:invalidPropertyValue",
                           _("The cube %(name)s  cubeType %(qname)s must be a valid cube type."),
                           xbrlObject=cubeObj, name=name, qname=cubeObj.cubeType)
         dimQnCounts: dict[QName, int] = {}
         for allowedCubeDimObj in cubeObj.cubeDimensions:
             dimQn = allowedCubeDimObj.dimensionName
-            if dimQn not in coreDimensions and not isinstance(dts.namedObjects.get(dimQn), XbrlDimension):  # type: ignore[call-overload]
+            if dimQn not in coreDimensions and not isinstance(dts.namedObjects.get(dimQn), XbrlDimension):
                 dts.error("oimte:invalidTaxonomyDefinedDimension",
                           _("The allowedCubeDimensions property on cube %(name)s MUST resolve to a dimension object: %(dimension)s"),
                           xbrlObject=cubeObj, name=name, dimension=dimQn)
@@ -158,7 +158,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                       _("The cubeDimensions property on cube %(name)s duplicate these dimension object(s): %(dimensions)s"),
                       xbrlObject=cubeObj, name=name, dimensions=", ".join(str(qn) for qn, ct in dimQnCounts.items() if ct > 1))
         for ntwrkQn in cubeObj.cubeNetworks:
-            if not isinstance(dts.namedObjects.get(ntwrkQn), XbrlNetwork):  # type: ignore[call-overload]
+            if not isinstance(dts.namedObjects.get(ntwrkQn), XbrlNetwork):
                 dts.error("oimte:invalidCubeNetwork",
                           _("The cubeNetworks property on cube %(name)s MUST resolve %(qname)s to a network object."),
                           xbrlObject=cubeObj, name=name, qname=ntwrkQn)
@@ -167,7 +167,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                 dts.error("oimte:invalidPropertyValue",
                           _("The cube %(name)s must not be defined in the excludeCubes property of itself."),
                           xbrlObject=cubeObj, name=name)
-            if not isinstance(dts.namedObjects.get(exclCubeQn), XbrlCube):  # type: ignore[call-overload]
+            if not isinstance(dts.namedObjects.get(exclCubeQn), XbrlCube):
                 dts.error("oimte:missingQNameReference",
                           _("The excludeCubes property on cube %(name)s MUST resolve %(qname)s to a cube object."),
                           xbrlObject=cubeObj, name=name, qname=exclCubeQn)
@@ -185,7 +185,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                 dts.error("oimte:invalidDimensionConstraint",
                           _("Cube %(name)s periodConstraints property MUST only be used where the dimensionName property has a QName value of xbrl:period, not %(qname)s."),
                           xbrlObject=cubeObj, name=name, qname=dimName)
-            if dimName == conceptCoreDim and isinstance(dts.namedObjects.get(cubeDimObj.domainName), XbrlDomain):  # type: ignore[call-overload]
+            if dimName == conceptCoreDim and isinstance(dts.namedObjects.get(cubeDimObj.domainName), XbrlDomain):  # type: ignore[arg-type]
                 for relObj in dts.namedObjects[cubeDimObj.domainName].relationships:  # type: ignore[index]
                     if not isinstance(dts.namedObjects.get(relObj.source, None), (XbrlConcept, XbrlAbstract)) and relObj.source != conceptDomainRoot:
                         dts.error("oimte:invalidRelationshipSource",
@@ -197,7 +197,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                         dts.error("oimte:invalidRelationshipTarget",
                                   _("Cube %(name)s conceptConstraints domain relationships must be to concepts, target: %(target)s."),
                                   xbrlObject=(cubeObj, cubeDimObj, relObj), name=name, qname=dimName, target=relObj.target)
-            if dimName == entityCoreDim and isinstance(dts.namedObjects.get(cubeDimObj.domainName), XbrlDomain):  # type: ignore[call-overload]
+            if dimName == entityCoreDim and isinstance(dts.namedObjects.get(cubeDimObj.domainName), XbrlDomain):  # type: ignore[arg-type]
                 for relObj in dts.namedObjects[cubeDimObj.domainName].relationships:  # type: ignore[index]
                     if not isinstance(dts.namedObjects.get(relObj.source, None), XbrlEntity) and relObj.source != entityDomainRoot:
                         dts.error("oimte:invalidRelationshipSource",
@@ -207,7 +207,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                         dts.error("oimte:invalidRelationshipTarget",
                                   _("Cube %(name)s entityConstraints domain relationships must be to entities, target: %(target)s."),
                                   xbrlObject=(cubeObj, cubeDimObj, relObj), name=name, qname=dimName, target=relObj.target)
-            if dimName == unitCoreDim and isinstance(dts.namedObjects.get(cubeDimObj.domainName), XbrlDomain):  # type: ignore[call-overload]
+            if dimName == unitCoreDim and isinstance(dts.namedObjects.get(cubeDimObj.domainName), XbrlDomain):  # type: ignore[arg-type]
                 for relObj in dts.namedObjects[cubeDimObj.domainName].relationships:  # type: ignore[index]
                     if not isinstance(dts.namedObjects.get(relObj.source, None), XbrlUnit) and relObj.source != unitDomainRoot:
                         dts.error("oimte:invalidRelationshipSource",
@@ -217,15 +217,15 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                         dts.error("oimte:invalidRelationshipTarget",
                                   _("Cube %(name)s unitConstraints domain relationships must be to units, target: %(target)s."),
                                   xbrlObject=(cubeObj, cubeDimObj, relObj), name=name, qname=dimName, target=relObj.target)
-            if dimName not in coreDimensions and isinstance(dts.namedObjects.get(dimName), XbrlDimension):  # type: ignore[call-overload]
-                dimObj = dts.namedObjects[dimName]  # type: ignore[index]
+            if dimName not in coreDimensions and isinstance(dts.namedObjects.get(dimName), XbrlDimension):
+                dimObj = dts.namedObjects[dimName]
                 if dimObj.domainDataType:  # typed
                     if dimObj.domainRoot:
                         dts.error("oimte:invalidQNameReference",
                                   _("Cube %(name)s typed dimension %(qname)s must not specify a domain root."),
                                   xbrlObject=(cubeObj, cubeDimObj, dimObj), name=name, qname=dimName)
                 else:  # explicit dim
-                    domObj = dts.namedObjects.get(cubeDimObj.domainName)  # type: ignore[call-overload]
+                    domObj = dts.namedObjects.get(cubeDimObj.domainName)  # type: ignore[arg-type]
                     if domObj:
                         for relObj in domObj.relationships:
                             if not isinstance(dts.namedObjects.get(getattr(relObj, "target", None), None), XbrlMember):  # type: ignore[arg-type]
@@ -304,7 +304,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
     for dtObj in txmy.dataTypes:
         assertObjectType(dtObj, XbrlDataType)
         btQn = dtObj.baseType
-        if btQn and btQn.namespaceURI != "http://www.w3.org/2001/XMLSchema" and not isinstance(dts.namedObjects.get(btQn), XbrlDataType):  # type: ignore[call-overload]
+        if btQn and btQn.namespaceURI != "http://www.w3.org/2001/XMLSchema" and not isinstance(dts.namedObjects.get(btQn), XbrlDataType):
             dts.error("oimte:invalidPropertyValue",
                       _("The dataType object %(name)s MUST define a valid baseType which must be a dataType object in the dts"),
                       xbrlObject=dtObj, name=dtObj.name)
@@ -321,15 +321,15 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
     for dimObj in txmy.dimensions:
         assertObjectType(dimObj, XbrlDimension)
         for cubeTypeQn in dimObj.cubeTypes:
-            if not isinstance(dts.namedObjects.get(cubeTypeQn), XbrlCubeType):  # type: ignore[call-overload]
+            if not isinstance(dts.namedObjects.get(cubeTypeQn), XbrlCubeType):
                 dts.error("oimte:invalidPropertyValue",
                           _("The dimension cubeType QName %(name)s MUST be a valid cubeType object in the dts"),
                           xbrlObject=dimObj, name=cubeTypeQn)
-        if dimObj.domainDataType and not isinstance(dts.namedObjects.get(dimObj.domainDataType), XbrlDataType):  # type: ignore[call-overload]
+        if dimObj.domainDataType and not isinstance(dts.namedObjects.get(dimObj.domainDataType), XbrlDataType):
             dts.error("oimte:invalidPropertyValue",
                       _("The dimension domain dataType object QName %(name)s MUST be a valid dataType object in the dts"),
                       xbrlObject=dimObj, name=dimObj.domainDataType)
-        if dimObj.domainRoot and not isinstance(dts.namedObjects.get(dimObj.domainRoot), XbrlDomainRoot):  # type: ignore[call-overload]
+        if dimObj.domainRoot and not isinstance(dts.namedObjects.get(dimObj.domainRoot), XbrlDomainRoot):
             dts.error("oimte:invalidPropertyValue",
                       _("The dimension domainRoot object QName %(name)s MUST be a valid domainRoot object in the dts"),
                       xbrlObject=dimObj, name=dimObj.domainRoot)
@@ -342,7 +342,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                 dts.error("oimte:invalidObjectProperty",
                           _("The domain %(name)s MUST have only a name or an extendTargetName, not both."),
                           xbrlObject=domObj, name=domObj.name)
-            elif not isinstance(dts.namedObjects.get(domObj.extendTargetName), XbrlDomain):  # type: ignore[call-overload]
+            elif not isinstance(dts.namedObjects.get(domObj.extendTargetName), XbrlDomain):
                 dts.error("oimte:missingTargetObject",
                           _("The domain %(name)s MUST be a valid domain object in the dts"),
                           xbrlObject=domObj, name=domObj.name or domObj.extendTargetName)
@@ -351,13 +351,13 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                       _("The domain object MUST have either a name or an extendTargetName, not neither."),
                       xbrlObject=domObj)
 
-        if not domObj.extendTargetName and not isinstance(dts.namedObjects.get(domObj.root), XbrlDomainRoot):  # type: ignore[call-overload]
+        if not domObj.extendTargetName and not isinstance(dts.namedObjects.get(domObj.root), XbrlDomainRoot):  # type: ignore[arg-type]
             dts.error("oimte:missingTargetObject",
                       _("The domain %(name)s root %(qname)s MUST be a valid domainRoot object in the dts"),
                       xbrlObject=domObj, name=domObj.name, qname=domObj.root)
         for relObj in domObj.relationships:
             assertObjectType(relObj, XbrlRelationship)
-            if isinstance(dts.namedObjects.get(relObj.target), (XbrlDomain, XbrlDomainRoot)):  # type: ignore[call-overload]
+            if isinstance(dts.namedObjects.get(relObj.target), (XbrlDomain, XbrlDomainRoot)):
                 dts.error("oimte:invalidFactMember",
                           _("The domain %(name)s relationship target %(qname)s MUST NOT be a domain or domainRoot object."),
                           xbrlObject=domObj, name=domObj.name, qname=relObj.target)
@@ -377,12 +377,12 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
     for grpCntObj in txmy.groupContents:
         assertObjectType(grpCntObj, XbrlGroupContent)
         grpQn = grpCntObj.groupName
-        if grpQn not in dts.namedObjects or type(dts.namedObjects[grpQn]) is not XbrlGroup:  # type: ignore[index]
+        if grpQn not in dts.namedObjects or type(dts.namedObjects[grpQn]) is not XbrlGroup:
             dts.error("oimte:invalidGroupObject",
                       _("The groupContent object groupName QName %(name)s MUST be a valid group object in the dts"),
                       xbrlObject=grpCntObj, name=grpQn)
         for relName in grpCntObj.relatedNames:
-            if relName not in dts.namedObjects or not isinstance(dts.namedObjects.get(relName), (XbrlNetwork, XbrlCube, XbrlTableTemplate)):  # type: ignore[call-overload]
+            if relName not in dts.namedObjects or not isinstance(dts.namedObjects.get(relName), (XbrlNetwork, XbrlCube, XbrlTableTemplate)):
                 dts.error("oimte:invalidGroupObject",
                           _("The groupContent object %(name)s relatedName %(relName)s MUST only include QNames associated with network objects, cube objects or table template objects."),
                           xbrlObject=grpCntObj, name=grpQn, relName=relName)
@@ -410,7 +410,7 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
                 dts.error("oimte:invalidObjectProperty",
                           _("The network %(name)s MUST have only a name or an extendTargetName, not both."),
                           xbrlObject=ntwkObj, name=ntwkObj.name)
-            elif not isinstance(dts.namedObjects.get(ntwkObj.extendTargetName), XbrlNetwork):  # type: ignore[call-overload]
+            elif not isinstance(dts.namedObjects.get(ntwkObj.extendTargetName), XbrlNetwork):
                 dts.error("oimte:missingTargetObject",
                           _("The network extendTargetName %(name)s MUST be a valid network object in the dts"),
                           xbrlObject=ntwkObj, name=ntwkObj.name or ntwkObj.extendTargetName)
@@ -436,11 +436,11 @@ def validateTaxonomy(dts: XbrlDts, txmy: XbrlTaxonomy) -> None:
     # PropertyType Objects
     for propTpObj in txmy.propertyTypes:
         assertObjectType(propTpObj, XbrlPropertyType)
-        if not isinstance(dts.namedObjects.get(propTpObj.dataType), XbrlDataType):  # type: ignore[call-overload]
+        if not isinstance(dts.namedObjects.get(propTpObj.dataType), XbrlDataType):
             dts.error("oimte:invalidDataTypeObject",
                       _("The propertyType %(name)s dataType %(qname)s MUST be a valid dataType object in the dts"),
                       xbrlObject=propTpObj, name=propTpObj.name, qname=propTpObj.dataType)
-        elif propTpObj.enumerationDomain and dts.namedObjects[propTpObj.dataType].baseType != qnXsQName:  # type: ignore[index]
+        elif propTpObj.enumerationDomain and dts.namedObjects[propTpObj.dataType].baseType != qnXsQName:
             dts.error("oimte:invalidDataTypeObject",
                       _("The propertyType %(name)s dataType %(qname)s MUST be a valid dataType object in the dts"),
                       xbrlObject=propTpObj, name=propTpObj.name, qname=propTpObj.dataType)
