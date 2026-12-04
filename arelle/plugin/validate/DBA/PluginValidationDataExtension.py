@@ -25,6 +25,7 @@ class PluginValidationDataExtension(PluginData):
     addressOfSubmittingEnterprisePostcodeAndTownQn: QName
     addressOfSubmittingEnterpriseStreetAndNumberQn: QName
     allReportingPeriodsMemberQn: QName
+    allowedHiddenConceptQns: frozenset[QName]
     annualReportTypes: frozenset[str]
     assetsQn: QName
     auditedAssuranceReportsDanish: str
