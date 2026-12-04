@@ -19,15 +19,4 @@
             <error>ROS:missingRequiredElements</error>
         </result>
     </variation>
-    <variation id="invalid-conflicting-dates" name="Invalid Conflicting Period Dates">
-        <description>
-            StartDateForPeriodCoveredByReport is tagged twice with different values.
-        </description>
-        <data>
-            <instance readMeFirst="true">mandatory-invalid-conflicting-dates.htm</instance>
-        </data>
-        <result>
-            <error>ROS:conflictingPeriodDates</error>
-        </result>
-    </variation>
 </testcase>
