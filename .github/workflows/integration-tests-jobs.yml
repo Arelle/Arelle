@@ -11,6 +11,7 @@ on:
 jobs:
   find-conformance-suites:
     runs-on: ubuntu-24.04
+    permissions: {}
     outputs:
       matrix: ${{ steps.build-conformance-suite-matrix.outputs.matrix }}
     steps:
@@ -30,6 +31,7 @@ jobs:
 
   find-test-scripts:
     runs-on: ubuntu-24.04
+    permissions: {}
     outputs:
       matrix: ${{ steps.build-test-script-matrix.outputs.matrix }}
     steps:
