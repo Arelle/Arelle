@@ -37,6 +37,7 @@
     <testcase uri='fr/fr116-testcase.xml' />
     <testcase uri='fr/fr117-testcase.xml' />
     <testcase uri='fr/fr118-testcase.xml' />
+    <testcase uri='fr/fr120-testcase.xml' />
     <testcase uri='fr/valid-testcase.xml' />
     <testcase uri='tc/tc02-testcase.xml' />
     <testcase uri='th/th05-testcase.xml' />
