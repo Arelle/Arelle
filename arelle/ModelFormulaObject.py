@@ -2228,7 +2228,9 @@ class ModelInstantDuration(ModelFilter):
                        if cmplmt ^ (fact.isItem and (fact.context is not None and
                                                      fact.context.isInstantPeriod and
                                                      fact.context.instantDatetime == otherDatetime)))
-        return facts  # couldn't filter
+        # Variable is not a start-end item fact (e.g. bound to a fallback value or an instant fact):
+        # the implied XPath predicate is fn:false() for every fact (Period Filters 1.0, 2.6).
+        return set(facts) if cmplmt else set()
 
     @property
     def propertyView(self) -> tuple[tuple[str, str | QName | None], ...]:  # type: ignore[override]
