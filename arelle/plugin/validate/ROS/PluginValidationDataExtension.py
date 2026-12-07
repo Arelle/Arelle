@@ -168,9 +168,6 @@ class PluginValidationDataExtension(PluginData):
             return value
         return None
 
-    def facts(self, modelXbrl: ModelXbrl, qname: QName) -> set[ModelFact]:
-        return getValidNonNilFactsByQname(modelXbrl, qname)
-
     def getEligibleFacts(self, modelXbrl: ModelXbrl, qname: QName, requireUnhidden: bool) -> set[ModelFact]:
         return set(
             f for f in getValidNonNilFactsByQname(modelXbrl, qname)
