@@ -5,15 +5,18 @@ See COPYRIGHT.md for copyright information.
 from __future__ import annotations
 import regex as re
 from datetime import date, datetime
+from dateutil.relativedelta import relativedelta
 from functools import lru_cache
 from typing import Any
 from arelle.ModelValue import QName, qname
 from arelle.XbrlConst import qnIXbrl11Hidden
 from arelle.XmlValidateConst import VALID
 from arelle.ModelDocumentType import ModelDocumentType
+from arelle.ModelInstanceObject import ModelFact
 from dataclasses import dataclass
 from arelle.ModelXbrl import ModelXbrl
 from arelle.utils.PluginData import PluginData
+from arelle.utils.validate.Facts import getValidNonNilFactsByQname
 
 TAXONOMY_REFERENCES = [
     "https://xbrl.frc.org.uk/ireland/FRS-101/2019-01-01/ie-FRS-101-2019-01-01.xsd",
@@ -129,30 +132,17 @@ class PluginValidationDataExtension(PluginData):
     @lru_cache(1)
     def getEligibleStartDates(self, modelXbrl: ModelXbrl) -> set[date]:
         return set(
-            d for f in self.facts(modelXbrl, self.startDateQn)
-            if self.isEligibleFact(f, requireUnhidden=False) and (d := self._dateValue(f)) is not None
+            d for f in self.getEligibleFacts(modelXbrl, self.startDateQn, requireUnhidden=False)
+            if (d := self._dateValue(f)) is not None
         )
 
     @lru_cache(1)
     def getEligibleEndDates(self, modelXbrl: ModelXbrl) -> set[date]:
         return set(
-            d for f in self.facts(modelXbrl, self.endDateQn)
-            if self.isEligibleFact(f, requireUnhidden=True)
-               and (d := self._dateValue(f)) is not None
+            d for f in self.getEligibleFacts(modelXbrl, self.endDateQn, requireUnhidden=True)
+               if (d := self._dateValue(f)) is not None
                and f.context.isInstantPeriod
                and f.context.instantDate == d
-        )
-
-    def isEligibleFact(self, fact: Any, requireUnhidden: bool) -> bool:
-        """Fact is valid, non-nil (zero is fine), undimensioned and, if required, not hidden."""
-        context = fact.context
-        return (
-                fact is not None
-                and context is not None
-                and not context.qnameDims
-                and not fact.isNil
-                and fact.xValid >= VALID
-                and not (requireUnhidden and qnIXbrl11Hidden in fact.ancestorQnames)
         )
 
     def factMatchesPeriod(self, fact: Any, period: ReportingPeriod) -> bool:
@@ -166,9 +156,9 @@ class PluginValidationDataExtension(PluginData):
 
     def _minusOneYear(self, d: date) -> date:
         try:
-            return d.replace(year=d.year - 1)
+            return d - relativedelta(years=1)
         except ValueError:  # 29 Feb
-            return d.replace(year=d.year - 1, day=28)
+            return d - relativedelta(years=1, day=28)
 
     def _dateValue(self, fact: Any) -> date | None:
         value = fact.xValue
@@ -178,7 +168,14 @@ class PluginValidationDataExtension(PluginData):
             return value
         return None
 
-    def facts(self, modelXbrl: ModelXbrl, qname: QName) -> list[Any]:
-        if qname is None:
-            return []
-        return [f for f in modelXbrl.factsByQname.get(qname, []) if f is not None]  # type: ignore[arg-type]
+    def facts(self, modelXbrl: ModelXbrl, qname: QName) -> set[ModelFact]:
+        return getValidNonNilFactsByQname(modelXbrl, qname)
+
+    def getEligibleFacts(self, modelXbrl: ModelXbrl, qname: QName, requireUnhidden: bool) -> set[ModelFact]:
+        return set(
+            f for f in getValidNonNilFactsByQname(modelXbrl, qname)
+            if f is not None and
+            f.context is not None and
+            not f.context.qnameDims and
+            not (requireUnhidden and qnIXbrl11Hidden in f.ancestorQnames)
+        )

@@ -221,8 +221,10 @@ def rule_mandatory_StartDateForPeriodCoveredByReport(
     """
     ROS: ROS:missingRequiredElements: StartDateForPeriodCoveredByReport must exist as a valid, undimensionalized fact
     """
+    if pluginData.startDateQn is None:
+        return
     eligibleStarts = pluginData.getEligibleStartDates(val.modelXbrl)
-    if not eligibleStarts and pluginData.startDateQn is not None:
+    if not eligibleStarts:
         yield Validation.error(
             "ROS:missingRequiredElements",
             _("Required element missing from document: %(element)s."),
@@ -244,8 +246,10 @@ def rule_mandatory_EndDateForPeriodCoveredByReport(
     ROS: ROS:missingRequiredElements: EndDateForPeriodCoveredByReport must exist as a valid,
     undimensionalized and unhidden fact
     """
+    if pluginData.endDateQn is None:
+        return
     eligibleEnds = pluginData.getEligibleEndDates(val.modelXbrl)
-    if not eligibleEnds and pluginData.endDateQn is not None:
+    if not eligibleEnds:
         yield Validation.error(
             "ROS:missingRequiredElements",
             _("Required element missing from document: %(element)s."),
@@ -279,7 +283,7 @@ def rule_mandatory_facts_check(
         required.append((conceptQn, [("current", currentPeriod)]))
 
     for conceptQn, periods in required:
-        eligible = [f for f in pluginData.facts(val.modelXbrl, conceptQn) if pluginData.isEligibleFact(f, requireUnhidden=True)]
+        eligible = pluginData.getEligibleFacts(val.modelXbrl, conceptQn, requireUnhidden=True)
         for periodName, period in periods:
             if not any(pluginData.factMatchesPeriod(f, period) for f in eligible):
                 yield Validation.error(
@@ -304,14 +308,14 @@ def rule_mandatory_CompaniesRegistrationOfficeNumber(
     ROS: ROS:missingRequiredElements: CompaniesRegistrationOfficeNumber must exist as a valid, undimensionalized fact if
     the entity identifier schema is http://www.cro.ie/
     """
-    hasCRO = False
-    for context in val.modelXbrl.contexts.values():
-        if context.entityIdentifier[0] == "http://www.cro.ie/":
-            hasCRO = True
-            break
-    if (hasCRO and
-            pluginData.croNumberQn is not None and
-            not any(pluginData.isEligibleFact(f, requireUnhidden=False) for f in pluginData.facts(val.modelXbrl, pluginData.croNumberQn))):
+    if pluginData.croNumberQn is None:
+        return
+    if not any(
+            context.entityIdentifier[0] == "http://www.cro.ie/"
+            for context in val.modelXbrl.contexts.values()
+    ):
+        return
+    if not any(pluginData.getEligibleFacts(val.modelXbrl, pluginData.croNumberQn, requireUnhidden=False)):
         yield Validation.error(
             "ROS:missingRequiredElements",
             _("Required element missing from document: %(element)s."),
