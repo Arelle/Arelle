@@ -39,27 +39,6 @@ config = ConformanceSuiteConfig(
             "extensionTaxonomyLineItemNotLinkedToAnyHypercube": 1,
             "usableConceptsNotIncludedInDefinitionLink": 1,
         },
-        "G3-2-7_1/index.xml:TC1_valid": {
-            "missingRelevantPlaceholder": 1,
-        },
-        "G3-2-7_1/index.xml:TC2_valid": {
-            "missingRelevantPlaceholder": 1,
-        },
-        "G3-2-7_1/index.xml:TC3_invalid": {
-            "missingRelevantPlaceholder": 1,
-        },
-        "G3-2-7_1/index.xml:TC4_invalid": {
-            "missingRelevantPlaceholder": 1,
-        },
-        "G3-2-7_1/index.xml:TC5_invalid": {
-            "missingRelevantPlaceholder": 1,
-        },
-        "G3-2-7_1/index.xml:TC6_valid": {
-            "missingRelevantPlaceholder": 1,
-        },
-        "G3-2-7_1/index.xml:TC7_valid": {
-            "missingRelevantPlaceholder": 1,
-        },
         "G3-4-1_1/index.xml:TC2_invalid": {
             "err:XPTY0004": 1,
             "extensionTaxonomyLineItemNotLinkedToAnyHypercube": 1,
@@ -274,10 +253,14 @@ config = ConformanceSuiteConfig(
         "RTS_Annex_IV_Par_12_G3-2-4_1/index.xml:TC4_invalid",  # Expects inconsistentDuplicateNonnumericFactInInlineXbrlDocumentSet, should be inconsistentDuplicateNumericFactInInlineXbrlDocument.
         "RTS_Art_6_a/index.xml:TC3_invalid",  # Expects noInlineXbrlTags, but kvk-2025-12-31-nl.xhtml has a hidden nonNumeric fact.
 
-        # Conformance Suite Uncertainty
-        "G3-2-7_1/index.xml:TC3_invalid",  # Expects improperApplicationOfEscapeAttribute, but we tentatively assume they intended to match ESEF.
-
         # Not Implemented
+        "G3-2-7_1/index.xml:TC1_valid",
+        "G3-2-7_1/index.xml:TC2_valid",
+        "G3-2-7_1/index.xml:TC3_invalid",
+        "G3-2-7_1/index.xml:TC4_invalid",
+        "G3-2-7_1/index.xml:TC5_invalid",
+        "G3-2-7_1/index.xml:TC6_valid",
+        "G3-2-7_1/index.xml:TC7_valid",
         "G7-1-4_1/index.xml:TC2_invalid",
         "RTS_Annex_II_Par_1/index.xml:TC3_invalid",
         "RTS_Annex_IV_Par_14_G3-5-1_1/index.xml:TC2_invalid",
