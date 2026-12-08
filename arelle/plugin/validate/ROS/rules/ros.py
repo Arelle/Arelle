@@ -15,7 +15,7 @@ from arelle.typing import TypeGetText
 from arelle.ValidateXbrl import ValidateXbrl
 from lxml.etree import _Comment, _ElementTree, _Entity, _ProcessingInstruction
 from arelle.ModelDocumentType import ModelDocumentType
-from arelle.ModelInstanceObject import ModelInlineFact, ModelUnit
+from arelle.ModelInstanceObject import ModelInlineFact
 from arelle.ModelValue import qname
 from arelle.ModelXbrl import ModelXbrl
 from arelle.PythonUtil import strTruncate
@@ -26,7 +26,7 @@ from arelle.ValidateDuplicateFacts import getDuplicateFactSets
 from arelle.XbrlConst import qnXbrliMonetaryItemType, qnXbrliXbrl, xhtml
 from arelle.XmlValidateConst import VALID
 from ..ValidationPluginExtension import CURRENCIES_DIMENSION, EQUITY, PRINCIPAL_CURRENCY, TURNOVER_REVENUE
-from ..PluginValidationDataExtension import MANDATORY_ELEMENTS, SCHEMA_PATTERNS, TR_NAMESPACES, UK_REF_NS_PATTERN, PluginValidationDataExtension
+from ..PluginValidationDataExtension import SCHEMA_PATTERNS, TR_NAMESPACES, UK_REF_NS_PATTERN, ReportingPeriod, PluginValidationDataExtension
 
 
 def checkFileEncoding(modelXbrl: ModelXbrl) -> None:
@@ -65,7 +65,7 @@ def rule_main(
     modelXbrl = val.modelXbrl
     modelDocument = modelXbrl.modelDocument
     if not modelDocument:
-         return # never loaded properly
+        return  # never loaded properly
 
     _statusMsg = _("validating {0} filing rules").format(val.disclosureSystem.name)
     modelXbrl.profileActivity()
@@ -143,13 +143,6 @@ def rule_main(
             if prefix in modelXbrl.prefixedNamespaces:
                 nsMap[prefix] = modelXbrl.prefixedNamespaces[prefix]
 
-        # build mandatory table by ns qname in use
-        mandatory = set()
-        for prefix in MANDATORY_ELEMENTS:
-            if prefix in nsMap:
-                ns = nsMap[prefix]
-                for localName in MANDATORY_ELEMENTS[prefix]:
-                    mandatory.add(qname(ns, prefix + ":" + localName))
         # document creator requirement
         if "bus" in nsMap:
             if qname("bus:NameProductionSoftware",nsMap) not in modelXbrl.factsByQname or qname("bus:VersionProductionSoftware",nsMap) not in modelXbrl.factsByQname:
@@ -162,9 +155,7 @@ def rule_main(
                                   _("Revenue request that vendor, product and version information is embedded in the generated inline XBRL document using a single XBRLDocumentAuthorGrouping tuple. The NameAuthor tag should be used to identify the name and version of the software package."),
                                   modelObject=modelXbrl)
 
-
         schemeEntityIds = set()
-        hasCRO = False
         unsupportedSchemeContexts = []
         mismatchIdentifierContexts = []
         for context in modelXbrl.contexts.values():
@@ -174,8 +165,6 @@ def rule_main(
                 unsupportedSchemeContexts.append(context)
             elif not SCHEMA_PATTERNS[scheme].match(entityId):
                 mismatchIdentifierContexts.append(context)
-            if scheme == "http://www.cro.ie/":
-                hasCRO = True
 
         if len(schemeEntityIds) > 1:
             modelXbrl.error("ROS:differentContextEntityIdentifiers",
@@ -191,22 +180,6 @@ def rule_main(
                             _("Context entity identifier(s) lexically invalid: %(identifiers)s."),
                             modelObject=mismatchIdentifierContexts,
                             identifiers=", ".join(sorted(set(c.entityIdentifier[1] for c in mismatchIdentifierContexts))))
-
-        if hasCRO and "ie-common" in nsMap:
-            mandatory.add(qname("ie-common:CompaniesRegistrationOfficeNumber", nsMap))  # type-ignore[arg-type]
-
-        reportedMandatory = set()
-
-        for qn, facts in modelXbrl.factsByQname.items():
-            if qn in mandatory:
-                reportedMandatory.add(qn)
-
-        missingElements = (mandatory - reportedMandatory) # | (reportedFootnoteIfNil - reportedFootnoteIfNil)
-
-        if missingElements:
-            modelXbrl.error("ROS:missingRequiredElements",
-                            _("Required elements missing from document: %(elements)s."),
-                            modelObject=modelXbrl, elements=", ".join(sorted(str(qn) for qn in missingElements)))
 
         rosFacts = [
             f for f in modelXbrl.facts
@@ -234,6 +207,121 @@ def rule_main(
                                 values=", ".join(strTruncate(f.value, 64) for f in fList))
     modelXbrl.profileActivity(_statusMsg, minTimeToShow=0.0)
     modelXbrl.modelManager.showStatus(None)
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_StartDateForPeriodCoveredByReport(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: StartDateForPeriodCoveredByReport must exist as a valid, undimensionalized fact
+    """
+    if pluginData.startDateQn is None:
+        return
+    eligibleStarts = pluginData.getEligibleStartDates(val.modelXbrl)
+    if not eligibleStarts:
+        yield Validation.error(
+            "ROS:missingRequiredElements",
+            _("Required element missing from document: %(element)s."),
+            modelObject=val.modelXbrl,
+            element=str(pluginData.startDateQn)
+        )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_EndDateForPeriodCoveredByReport(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: EndDateForPeriodCoveredByReport must exist as a valid,
+    undimensionalized and unhidden fact
+    """
+    if pluginData.endDateQn is None:
+        return
+    eligibleEnds = pluginData.getEligibleEndDates(val.modelXbrl)
+    if not eligibleEnds:
+        yield Validation.error(
+            "ROS:missingRequiredElements",
+            _("Required element missing from document: %(element)s."),
+            modelObject=val.modelXbrl,
+            element=str(pluginData.endDateQn)
+        )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_facts_check(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: Check that all mandatory concepts appear as valid, undimensionalized,
+    unhidden facts for their required reporting periods
+    """
+    currentPeriod, priorPeriod = pluginData.getReportingPeriods(val.modelXbrl)
+    if currentPeriod is None or priorPeriod is None:
+        return
+
+    required: list[tuple[qname, list[tuple[str, ReportingPeriod]]]] = []
+    for conceptQn in pluginData.currentAndPriorPeriodMandatoryQns:
+        required.append((conceptQn, [("current", currentPeriod), ("prior", priorPeriod)]))
+
+    for conceptQn in pluginData.currentPeriodMandatoryQns:
+        required.append((conceptQn, [("current", currentPeriod)]))
+
+    for conceptQn, periods in required:
+        eligible = pluginData.getEligibleFacts(val.modelXbrl, conceptQn, requireUnhidden=True)
+        for periodName, period in periods:
+            if not any(pluginData.factMatchesPeriod(f, period) for f in eligible):
+                yield Validation.error(
+                    "ROS:missingRequiredElements",
+                    _("Required element missing from document: %(element)s for the %(period)s."),
+                    modelObject=val.modelXbrl,
+                    element=str(conceptQn),
+                    period=period.label(periodName)
+                )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+)
+def rule_mandatory_CompaniesRegistrationOfficeNumber(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    ROS: ROS:missingRequiredElements: CompaniesRegistrationOfficeNumber must exist as a valid, undimensionalized fact if
+    the entity identifier schema is http://www.cro.ie/
+    """
+    if pluginData.croNumberQn is None:
+        return
+    if not any(
+            context.entityIdentifier[0] == "http://www.cro.ie/"
+            for context in val.modelXbrl.contexts.values()
+    ):
+        return
+    if not any(pluginData.getEligibleFacts(val.modelXbrl, pluginData.croNumberQn, requireUnhidden=False)):
+        yield Validation.error(
+            "ROS:missingRequiredElements",
+            _("Required element missing from document: %(element)s."),
+            modelObject=val.modelXbrl,
+            element=str(pluginData.croNumberQn)
+        )
 
 
 @validation(

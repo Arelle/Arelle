@@ -4,10 +4,19 @@ See COPYRIGHT.md for copyright information.
 
 from __future__ import annotations
 import regex as re
+from datetime import date, datetime
+from dateutil.relativedelta import relativedelta
+from functools import lru_cache
+from typing import Any
+from arelle.ModelValue import QName, qname
+from arelle.XbrlConst import qnIXbrl11Hidden
+from arelle.XmlValidateConst import VALID
 from arelle.ModelDocumentType import ModelDocumentType
+from arelle.ModelInstanceObject import ModelFact
 from dataclasses import dataclass
 from arelle.ModelXbrl import ModelXbrl
 from arelle.utils.PluginData import PluginData
+from arelle.utils.validate.Facts import getValidNonNilFactsByQname
 
 TAXONOMY_REFERENCES = [
     "https://xbrl.frc.org.uk/ireland/FRS-101/2019-01-01/ie-FRS-101-2019-01-01.xsd",
@@ -46,37 +55,31 @@ TR_NAMESPACES = {
     "http://www.xbrl.org/inlineXBRL/transformation/2015-02-26"
 }
 
-MANDATORY_ELEMENTS = {
-    "bus": {
-        "EntityCurrentLegalOrRegisteredName",
-        "StartDateForPeriodCoveredByReport",
-        "EndDateForPeriodCoveredByReport"
-    },
-    "uk-bus": {
-        "EntityCurrentLegalOrRegisteredName",
-        "StartDateForPeriodCoveredByReport",
-        "EndDateForPeriodCoveredByReport",
-    },
-    "ie-dpl": {
-        "DPLTurnoverRevenue",
-        "DPLGovernmentGrantIncome",
-        "DPLOtherOperatingIncome",
-        "DPLGrossProfitLoss",
-        "DPLStaffCostsEmployeeBenefitsExpense",
-        "DPLSubcontractorCosts",
-        "DPLProfitLossBeforeTax"
-    },
-    "core": {
-        "Equity",
-    }
-}
+
+@dataclass(frozen=True)
+class ReportingPeriod:
+    start: date
+    end: date
+
+    def label(self, name: str) -> str:
+        return f"{name} period {self.start.isoformat()} to {self.end.isoformat()}"
 
 
 @dataclass
 class PluginValidationDataExtension(PluginData):
+    currentAndPriorPeriodMandatoryQns: frozenset[QName] | None
+    currentPeriodMandatoryQns: frozenset[QName] | None
+    croNumberQn: QName
+    startDateQn: QName
+    endDateQn: QName
+
     _filingTypes: set[str] | None = None
     _unexpectedTaxonomyReferences: set[str] | None = None
     _numIxDocs: int | None = None
+
+    # Identity hash for caching.
+    def __hash__(self) -> int:
+        return id(self)
 
     def filingTypeInformation(self, modelXbrl: ModelXbrl) -> None:
         filingTypes = set()
@@ -110,3 +113,63 @@ class PluginValidationDataExtension(PluginData):
         if self._unexpectedTaxonomyReferences is None:
             self.filingTypeInformation(modelXbrl)
         return self._unexpectedTaxonomyReferences
+
+    @lru_cache(1)
+    def getReportingPeriods(self,modelXbrl: ModelXbrl,) -> tuple[ReportingPeriod | None, ReportingPeriod | None]:
+        eligibleStarts = self.getEligibleStartDates(modelXbrl)
+        eligibleEnds = self.getEligibleEndDates(modelXbrl)
+
+        if len(eligibleStarts) != 1 or len(eligibleEnds) != 1:
+            return None, None
+
+        startDate = next(iter(eligibleStarts))
+        endDate = next(iter(eligibleEnds))
+        return (
+            ReportingPeriod(startDate, endDate),
+            ReportingPeriod(self._minusOneYear(startDate), self._minusOneYear(endDate))
+        )
+
+    @lru_cache(1)
+    def getEligibleStartDates(self, modelXbrl: ModelXbrl) -> set[date]:
+        return set(
+            d for f in self.getEligibleFacts(modelXbrl, self.startDateQn, requireUnhidden=False)
+            if (d := self._dateValue(f)) is not None
+        )
+
+    @lru_cache(1)
+    def getEligibleEndDates(self, modelXbrl: ModelXbrl) -> set[date]:
+        return set(
+            d for f in self.getEligibleFacts(modelXbrl, self.endDateQn, requireUnhidden=True)
+               if (d := self._dateValue(f)) is not None
+               and f.context.isInstantPeriod
+               and f.context.instantDate == d
+        )
+
+    def factMatchesPeriod(self, fact: Any, period: ReportingPeriod) -> bool:
+        context = fact.context
+        if context.isInstantPeriod:
+            return bool(context.instantDate == period.end)
+        if context.isStartEndPeriod:
+            start = context.startDatetime
+            return start is not None and start.date() == period.start and context.endDate == period.end
+        return False
+
+    def _minusOneYear(self, d: date) -> date:
+        return d - relativedelta(years=1)
+
+    def _dateValue(self, fact: Any) -> date | None:
+        value = fact.xValue
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        return None
+
+    def getEligibleFacts(self, modelXbrl: ModelXbrl, qname: QName, requireUnhidden: bool) -> set[ModelFact]:
+        return set(
+            f for f in getValidNonNilFactsByQname(modelXbrl, qname)
+            if f is not None and
+            f.context is not None and
+            not f.context.qnameDims and
+            not (requireUnhidden and qnIXbrl11Hidden in f.ancestorQnames)
+        )

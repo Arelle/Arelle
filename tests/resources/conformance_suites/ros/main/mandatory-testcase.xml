@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="../testcase.xsl"?>
+<testcase
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xmlns="http://xbrl.org/2005/conformance"
+        name="ROS.16/17"
+        description="ROS.16/17: Mandatory elements must exist, be valid and (where required) unhidden, for the current and prior period."
+        outpath=''
+        owner="support@arelle.org"
+        xsi:schemaLocation="http://xbrl.org/2005/conformance https://www.xbrl.org/2005/conformance.xsd">
+    <variation id="invalid-missing-prior" name="Invalid Missing Prior Period Fact">
+        <description>
+            DPLTurnoverRevenue is not tagged for the prior period.
+        </description>
+        <data>
+            <instance readMeFirst="true">mandatory-invalid-missing-prior.htm</instance>
+        </data>
+        <result>
+            <error>ROS:missingRequiredElements</error>
+        </result>
+    </variation>
+</testcase>
