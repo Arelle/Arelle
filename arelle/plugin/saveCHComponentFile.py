@@ -4,34 +4,49 @@ that will save the presentation tree of concepts in Charlie Hoffman's Component 
 
 See COPYRIGHT.md for copyright information.
 """
+from __future__ import annotations
 
-from arelle.ModelDtsObject import ModelConcept, ModelRelationship
-from arelle import XbrlConst
-from arelle.Version import authorLabel, copyrightLabel
+import io
+import os
+from optparse import OptionParser, Values
+from tkinter import Menu
+from typing import Any, cast
+
 from lxml import etree
 
-def generateCHComponent(dts, componentFile):
+from arelle import XbrlConst, XmlUtil
+from arelle.Cntlr import Cntlr
+from arelle.CntlrWinMain import CntlrWinMain
+from arelle.ModelDtsObject import ModelConcept, ModelType
+from arelle.ModelRelationshipSet import ModelRelationshipSet
+from arelle.ModelValue import QName
+from arelle.ModelXbrl import ModelXbrl
+from arelle.ModelObjectFactory import parser as modelObjectParser
+from arelle.typing import TypeGetText
+from arelle.Version import authorLabel, copyrightLabel
+
+_: TypeGetText
+
+
+def generateCHComponent(dts: ModelXbrl, componentFile: str) -> None:
     if dts.fileSource.isArchive:
         return
-    import os, io
-    from arelle import XmlUtil, XbrlConst
     file = io.StringIO("""
 <nsmap>
   <Component/>
 </nsmap>
 """
      )
-    from arelle.ModelObjectFactory import parser
-    parser, parserLookupName, parserLookupClass = parser(dts,None)
-    xmlDocument = etree.parse(file,parser=parser,base_url=componentFile)
+    parser, parserLookupName, parserLookupClass = modelObjectParser(dts, None)
+    xmlDocument = etree.parse(file, parser=parser, base_url=componentFile)
     file.close()
-    for componentElt in  xmlDocument.iter(tag="Component"):
+    for componentElt in xmlDocument.iter(tag="Component"):
         break
 
     # use presentation relationships for broader and narrower concepts
     arcrole = XbrlConst.parentChild
     # sort URIs by definition
-    linkroleUris = []
+    linkroleUris: list[tuple[str, str]] = []
     relationshipSet = dts.relationshipSet(arcrole)
     if relationshipSet:
         for linkroleUri in relationshipSet.linkRoleUris:
@@ -50,7 +65,7 @@ def generateCHComponent(dts, componentFile):
                                         "label": roledefinition})
             linkRelationshipSet = dts.relationshipSet(arcrole, linkroleUri)
             for rootConcept in linkRelationshipSet.rootConcepts:
-                genConcept(dts, elt, rootConcept, None, arcrole, linkRelationshipSet, set())
+                genConcept(dts, elt, cast(ModelConcept, rootConcept), None, arcrole, linkRelationshipSet, set())
 
     fh = open(componentFile, "w", encoding="utf-8")
     XmlUtil.writexml(fh, xmlDocument, encoding="utf-8")
@@ -61,60 +76,72 @@ def generateCHComponent(dts, componentFile):
              modelObject=dts,
              entryFile=dts.uri, componentOutputFile=componentFile)
 
-def xbrliType(type):
+
+def xbrliType(type: ModelType) -> QName | str:
     if type is not None:
-        if type.qname.namespaceURI == XbrlConst.xbrli:
-            return type.qname
+        if type.qname.namespaceURI == XbrlConst.xbrli:  # type: ignore[union-attr]
+            return cast(QName, type.qname)
         qnameDerivedFrom = type.qnameDerivedFrom
-        if isinstance(qnameDerivedFrom,list): # union
+        if isinstance(qnameDerivedFrom, list): # union
             if qnameDerivedFrom == XbrlConst.qnDateUnionXsdTypes:
                 return "xbrli:dateTimeItemType"
         elif qnameDerivedFrom is not None:
             if qnameDerivedFrom.namespaceURI == XbrlConst.xbrli:  # xbrli type
                 return qnameDerivedFrom
-            return xbrliType(type.modelXbrl.qnameTypes.get(qnameDerivedFrom))
+            return xbrliType(type.modelXbrl.qnameTypes.get(qnameDerivedFrom))  # type: ignore[union-attr,arg-type]
     return ""
 
-def genConcept(dts, parentElt, concept, preferredLabel, arcrole, relationshipSet, visited):
+
+def genConcept(
+    dts: ModelXbrl,
+    parentElt: etree._Element,
+    concept: ModelConcept,
+    preferredLabel: str | None,
+    arcrole: str,
+    relationshipSet: ModelRelationshipSet,
+    visited: set[ModelConcept],
+) -> None:
     try:
         if concept is not None:
             attrs = {"name": str(concept.qname),
-                     "label": concept.label(preferredLabel,linkroleHint=relationshipSet.linkrole),
-                     "prefix": concept.qname.prefix}
+                     "label": concept.label(preferredLabel, linkroleHint=relationshipSet.linkrole),  # type: ignore[arg-type]
+                     "prefix": concept.qname.prefix}  # type: ignore[union-attr]
             if concept.isHypercubeItem:
                 tag = "Table"
             elif concept.isDimensionItem:
                 tag = "Axis"
-            elif concept.name.endswith("Domain"):
+            elif concept.name.endswith("Domain"):  # type: ignore[union-attr]
                 tag = "Domain"
-            elif concept.name.endswith("Member"):
+            elif concept.name.endswith("Member"):  # type: ignore[union-attr]
                 tag = "Member"
             else:
-                if concept.name.endswith("LineItems"):
+                if concept.name.endswith("LineItems"):  # type: ignore[union-attr]
                     tag = "LineItems"
                 else:
                     tag = "Concept"
-                attrs["dataType"] = str(concept.type.qname)
-                attrs["baseDataType"] = str(xbrliType(concept.type))
+                attrs["dataType"] = str(concept.type.qname)  # type: ignore[union-attr]
+                attrs["baseDataType"] = str(xbrliType(concept.type))  # type: ignore[arg-type]
                 attrs["abstract"] = str(concept.isAbstract).lower()
                 attrs["periodType"] = concept.periodType
 
-            elt = etree.SubElement(parentElt, tag, attrib=attrs)
+            elt = etree.SubElement(parentElt, tag, attrib=attrs)  # type: ignore[arg-type]
             if concept not in visited:
                 visited.add(concept)
                 for modelRel in relationshipSet.fromModelObject(concept):
-                    genConcept(dts, elt, modelRel.toModelObject, modelRel.preferredLabel, arcrole, relationshipSet, visited)
+                    genConcept(dts, elt, cast(ModelConcept, modelRel.toModelObject), modelRel.preferredLabel, arcrole, relationshipSet, visited)
                 visited.remove(concept)
-    except AttributeError: #  bad relationship
+    except AttributeError:  # bad relationship
         return
 
-def saveCHComponentMenuEntender(cntlr, menu, *args, **kwargs):
+
+def saveCHComponentMenuEntender(cntlr: CntlrWinMain, menu: Menu, *args: Any, **kwargs: Any) -> None:
     # Extend menu with an item for the savedts plugin
     menu.add_command(label="Save CH Component file",
                      underline=0,
-                     command=lambda: saveCHComponentMenuCommand(cntlr) )
+                     command=lambda: saveCHComponentMenuCommand(cntlr))
 
-def saveCHComponentMenuCommand(cntlr):
+
+def saveCHComponentMenuCommand(cntlr: CntlrWinMain) -> None:
     # save DTS menu item has been invoked
     if cntlr.modelManager is None or cntlr.modelManager.modelXbrl is None:
         cntlr.addToLog("No taxonomy loaded.")
@@ -127,8 +154,7 @@ def saveCHComponentMenuCommand(cntlr):
             filetypes=[(_("Component file .xml"), "*.xml")],
             defaultextension=".xml")
     if not componentFile:
-        return False
-    import os
+        return
     cntlr.config["chComponentFileDir"] = os.path.dirname(componentFile)
     cntlr.saveConfig()
 
@@ -141,14 +167,16 @@ def saveCHComponentMenuCommand(cntlr):
             modelXbrl=dts,
             exc_info=True)
 
-def saveCHComponentCommandLineOptionExtender(parser, *args, **kwargs):
+
+def saveCHComponentCommandLineOptionExtender(parser: OptionParser, *args: Any, **kwargs: Any) -> None:
     # extend command line options with a save DTS option
     parser.add_option("--save-CH-component",
                       action="store",
                       dest="chComponentFile",
                       help=_("Save Charlie Hoffman Component semantic definition in specified xml file."))
 
-def saveCHComponentCommandLineXbrlRun(cntlr, options, modelXbrl, *args, **kwargs):
+
+def saveCHComponentCommandLineXbrlRun(cntlr: Cntlr, options: Values, modelXbrl: ModelXbrl, *args: Any, **kwargs: Any) -> None:
     # extend XBRL-loaded run processing for this option
     if getattr(options, "chComponentFile", False):
         if cntlr.modelManager is None or cntlr.modelManager.modelXbrl is None:
