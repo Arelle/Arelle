@@ -155,10 +155,7 @@ class PluginValidationDataExtension(PluginData):
         return False
 
     def _minusOneYear(self, d: date) -> date:
-        try:
-            return d - relativedelta(years=1)
-        except ValueError:  # 29 Feb
-            return d - relativedelta(years=1, day=28)
+        return d - relativedelta(years=1)
 
     def _dateValue(self, fact: Any) -> date | None:
         value = fact.xValue
