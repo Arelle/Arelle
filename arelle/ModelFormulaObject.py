@@ -2218,8 +2218,20 @@ class ModelInstantDuration(ModelFilter):
             cmplmt: bool
         ) -> set[ModelFact]:
         otherFact = xpCtx.inScopeVars.get(self.variable)  # type: ignore[arg-type]
-        if (otherFact is not None and isinstance(otherFact, ModelFact) and otherFact.isItem and
-            otherFact.context is not None and otherFact.context.isStartEndPeriod):
+        if isinstance(otherFact, (tuple, list)) and len(otherFact) == 1:
+            otherFact = otherFact[0]
+        if not isinstance(otherFact, ModelFact) or not otherFact.isItem:
+            # xfi:period($#variable) is evaluated for every candidate item and accepts only an item fact
+            # (e.g. not a fallback value), otherwise err:XPTY0004 (Period Filters 1.0, 2.6)
+            if any(fact.isItem for fact in facts):
+                raise XPathContext.XPathException(
+                    xpCtx, "err:XPTY0004",  # type: ignore[arg-type]
+                    _("Instant-duration filter variable {0} must be bound to an item fact, found {1}").format(
+                        self.variable, type(otherFact).__name__
+                    )
+                )
+            return set(facts) if cmplmt else set()
+        if (otherFact.context is not None and otherFact.context.isStartEndPeriod):
             if self.boundary == "start":
                 otherDatetime = otherFact.context.startDatetime
             else:
@@ -2228,7 +2240,7 @@ class ModelInstantDuration(ModelFilter):
                        if cmplmt ^ (fact.isItem and (fact.context is not None and
                                                      fact.context.isInstantPeriod and
                                                      fact.context.instantDatetime == otherDatetime)))
-        # Variable is not a start-end item fact (e.g. bound to a fallback value or an instant fact):
+        # Variable is an item fact without a start-end period (e.g. an instant fact):
         # the implied XPath predicate is fn:false() for every fact (Period Filters 1.0, 2.6).
         return set(facts) if cmplmt else set()
 

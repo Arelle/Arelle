@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from arelle.formula import XPathContext
 from arelle.ModelFormulaObject import ModelInstantDuration
 from arelle.ModelInstanceObject import ModelFact
 from arelle.ModelValue import qname
@@ -48,10 +49,19 @@ class TestInstantDurationFilter:
             pytest.param([0], id="fallback-sequence"),
             pytest.param(0, id="fallback-atomic"),
             pytest.param(None, id="unbound"),
-            pytest.param(_fact(True, instant=END), id="instant-fact"),
         ],
     )
-    def test_non_duration_variable_matches_no_facts(self, otherValue: Any) -> None:
+    @pytest.mark.parametrize("cmplmt", [False, True])
+    def test_non_fact_variable_raises_type_error(self, otherValue: Any, cmplmt: bool) -> None:
+        with pytest.raises(XPathContext.XPathException) as excinfo:
+            _filter(otherValue, {_fact(True, instant=END)}, cmplmt=cmplmt)
+        assert excinfo.value.code == "err:XPTY0004"
+
+    def test_non_fact_variable_without_candidates_does_not_raise(self) -> None:
+        assert _filter([0], set(), cmplmt=False) == set()
+
+    @pytest.mark.parametrize("otherValue", [_fact(True, instant=END), [_fact(True, instant=END)]], ids=["fact", "sequence"])
+    def test_instant_fact_variable_matches_no_facts(self, otherValue: Any) -> None:
         facts = {_fact(True, instant=END)}
         assert _filter(otherValue, facts, cmplmt=False) == set()
         assert _filter(otherValue, facts, cmplmt=True) == facts
