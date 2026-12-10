@@ -8,8 +8,8 @@
     "lighthouse": "lhci autorun"
   },
   "devDependencies": {
-    "@fontsource-variable/dm-sans": "^5.3.0",
-    "@fontsource/dm-mono": "^5.3.0",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/dm-mono": "^5.3.1",
     "@lhci/cli": "^0.16.1"
   }
 }
