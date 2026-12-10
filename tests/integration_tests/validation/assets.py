@@ -228,6 +228,41 @@ NL_PACKAGES: dict[str, list[ConformanceSuiteAssetConfig]] = {
         ),
         LEI_2020_07_02,
     ],
+    "NL-INLINE-2026": [
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("kvk-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/kvk-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("rj-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/rj-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("bw2-titel9-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/bw2-titel9-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("ncgc-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/ncgc-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("ifrs-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/ifrs-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("wnt-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/wnt-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("ww-2026_taxonomie.zip"),
+            public_download_url="https://www.sbr-nl.nl/sites/default/files/2026-12/ww-2026_taxonomie.zip",
+        ),
+        ConformanceSuiteAssetConfig.public_taxonomy_package(
+            Path("IFRSAT-2025.zip"),
+            public_download_url="https://www.ifrs.org/content/dam/ifrs/standards/taxonomy/ifrs-taxonomies/IFRSAT-2025.zip",
+        ),
+        LEI_2020_07_02,
+    ],
 }
 
 UKFRC_PACKAGES: dict[int, ConformanceSuiteAssetConfig] = {
