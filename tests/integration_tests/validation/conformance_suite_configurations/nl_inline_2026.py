@@ -17,6 +17,7 @@ config = ConformanceSuiteConfig(
         *NL_PACKAGES["NL-INLINE-2025"],
         *NL_PACKAGES["NL-INLINE-2026"],
         *ESEF_PACKAGES[2024],
+        *ESEF_PACKAGES[2025],
     ],
     base_taxonomy_validation="none",
     disclosure_system="NL-INLINE-2026",
