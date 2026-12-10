@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="../testcase.xsl"?>
+<testcase
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xmlns="http://xbrl.org/2005/conformance"
+        name="DBA.FR120"
+        description="DBA.FR120: Only concepts on the Erhvervsstyrelsen hidden-element accept list may appear in ix:hidden. gsd:ReportingPeriodStartDate and gsd:ReportingPeriodEndDate are allowed only with member RegisteredReportingPeriodDeviatingFromReportedReportingPeriodDueArbitraryDatesMember."
+        outpath=''
+        owner="support@arelle.org"
+        xsi:schemaLocation="http://xbrl.org/2005/conformance https://www.xbrl.org/2005/conformance.xsd">
+    <variation id="valid" name="Valid">
+        <description>
+            ix:hidden contains only accept-list concepts. ReportingPeriodStartDate and ReportingPeriodEndDate are hidden with RegisteredReportingPeriodDeviatingFromReportedReportingPeriodDueArbitraryDatesMember.
+        </description>
+        <data>
+            <instance readMeFirst="true">fr120-valid.xhtml</instance>
+        </data>
+        <result expected="valid"/>
+    </variation>
+    <variation id="invalid" name="Invalid">
+        <description>
+            gsd:InformationOnTypeOfSubmittedReport is in ix:hidden and is not on the accept list.
+        </description>
+        <data>
+            <instance readMeFirst="true">fr120-invalid.xhtml</instance>
+        </data>
+        <result>
+            <error>DBA.FR120</error>
+        </result>
+    </variation>
+</testcase>
