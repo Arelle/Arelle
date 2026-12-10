@@ -42,11 +42,15 @@ EFFECTIVE_KVK_GAAP_IFRS_ENTRYPOINT_FILES = frozenset((
     "https://www.nltaxonomie.nl/kvk/2024-12-31/kvk-annual-report-ifrs-ext.xsd",
     "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-nlgaap-ext.xsd",
     "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-ifrs-ext.xsd",
+    "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-nlgaap-ext.xsd",
+    "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-ifrs-ext.xsd",
+    "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-ifrs-ea-ext.xsd",
 ))
 
 EFFECTIVE_KVK_GAAP_OTHER_ENTRYPOINT_FILES = frozenset((
     "https://www.nltaxonomie.nl/kvk/2024-12-31/kvk-annual-report-other-gaap.xsd",
-    "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-other.xsd"
+    "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-other.xsd",
+    "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-other.xsd",
 ))
 
 NON_DIMENSIONALIZED_LINE_ITEM_LINKROLES = frozenset((
@@ -64,6 +68,12 @@ TAXONOMY_URLS_BY_YEAR = (
         "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-nlgaap-ext.xsd",
         "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-ifrs-ext.xsd",
         "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-annual-report-other.xsd",
+    }),
+    (2026, {
+        "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-nlgaap-ext.xsd",
+        "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-ifrs-ext.xsd",
+        "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-ifrs-ea-ext.xsd",
+        "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-annual-report-other.xsd",
     }),
 )
 

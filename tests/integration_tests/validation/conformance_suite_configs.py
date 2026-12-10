@@ -35,6 +35,7 @@ from tests.integration_tests.validation.conformance_suite_configurations.nl_nt19
 from tests.integration_tests.validation.conformance_suite_configurations.nl_nt20 import config as nl_nt20
 from tests.integration_tests.validation.conformance_suite_configurations.nl_inline_2024 import config as nl_inline_2024
 from tests.integration_tests.validation.conformance_suite_configurations.nl_inline_2025 import config as nl_inline_2025
+from tests.integration_tests.validation.conformance_suite_configurations.nl_inline_2026 import config as nl_inline_2026
 from tests.integration_tests.validation.conformance_suite_configurations.ros_current import config as ros_current
 from tests.integration_tests.validation.conformance_suite_configurations.uksef import config as uksef
 from tests.integration_tests.validation.conformance_suite_configurations.xbrl_2_1 import config as xbrl_2_1
@@ -93,6 +94,7 @@ ALL_CONFORMANCE_SUITE_CONFIGS: tuple[ConformanceSuiteConfig, ...] = (
     nl_nt20,
     nl_inline_2024,
     nl_inline_2025,
+    nl_inline_2026,
     ros_current,
     uksef,
     xbrl_2_1,
