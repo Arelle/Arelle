@@ -22,6 +22,8 @@ from .DisclosureSystems import (
     DISCLOSURE_SYSTEM_NL_INLINE_2024_GAAP_OTHER,
     DISCLOSURE_SYSTEM_NL_INLINE_2025,
     DISCLOSURE_SYSTEM_NL_INLINE_2025_GAAP_OTHER,
+    DISCLOSURE_SYSTEM_NL_INLINE_2026,
+    DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
 
     DISCLOSURE_SYSTEM_NL_INLINE_MULTI_TARGET,
     ALL_NL_INLINE_DISCLOSURE_SYSTEMS,
@@ -227,10 +229,44 @@ class ValidationPluginExtension(ValidationPlugin):
                 "kvk-rpt-jaarverantwoording-2025-nlgaap-zorginstellingen.xsd",
             ]}
         elif (
+            disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2026
+            and any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+        ):
+            ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2025-03-27/ifrs-full"
+            jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2026-12-31/bw2-titel9-cor"
+            kvkINamespace = "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-cor"
+            nlTypesNamespace = None
+            rjNamespace = "https://www.nltaxonomie.nl/rj/2026-12-31/rj-cor"
+            entrypointRoot = "https://www.nltaxonomie.nl/kvk/2026-12-31/"
+            entrypoints = {entrypointRoot + e for e in [
+                "kvk-annual-report-ifrs-ext.xsd",
+                "kvk-annual-report-ifrs-ea-ext.xsd",
+                "kvk-annual-report-nlgaap-ext.xsd",
+            ]}
+        elif (
+            disclosureSystem in (
+                DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
+                DISCLOSURE_SYSTEM_NL_INLINE_MULTI_TARGET,
+            ) and any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+        ):
+            ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2025-03-27/ifrs-full"
+            jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2026-12-31/bw2-titel9-cor"
+            kvkINamespace = "https://www.nltaxonomie.nl/kvk/2026-12-31/kvk-cor"
+            nlTypesNamespace = None
+            rjNamespace = "https://www.nltaxonomie.nl/rj/2026-12-31/rj-cor"
+            entrypointRoot = "https://www.nltaxonomie.nl/kvk/2026-12-31/"
+            entrypoints = {entrypointRoot + e for e in [
+                "kvk-annual-report-other.xsd",
+            ]}
+        elif (
             disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2024
             or
-            disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2025
+            disclosureSystem in (
+                DISCLOSURE_SYSTEM_NL_INLINE_2025,
+                DISCLOSURE_SYSTEM_NL_INLINE_2026,
+            )
             and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2025-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2024-12-31/bw2-titel9-cor"
@@ -247,8 +283,11 @@ class ValidationPluginExtension(ValidationPlugin):
             or
             disclosureSystem in (
                 DISCLOSURE_SYSTEM_NL_INLINE_2025_GAAP_OTHER,
+                DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
                 DISCLOSURE_SYSTEM_NL_INLINE_MULTI_TARGET,
-            ) and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2025-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            )
+            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2025-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2024-12-31/bw2-titel9-cor"
@@ -259,7 +298,10 @@ class ValidationPluginExtension(ValidationPlugin):
             entrypoints = {entrypointRoot + e for e in [
                 "kvk-annual-report-other-gaap.xsd",
             ]}
-        elif disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2025:
+        elif disclosureSystem in (
+            DISCLOSURE_SYSTEM_NL_INLINE_2025,
+            DISCLOSURE_SYSTEM_NL_INLINE_2026,
+        ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2025-12-31/bw2-titel9-cor"
             kvkINamespace = "https://www.nltaxonomie.nl/kvk/2025-12-31/kvk-cor"
@@ -273,6 +315,7 @@ class ValidationPluginExtension(ValidationPlugin):
             ]}
         elif disclosureSystem in (
             DISCLOSURE_SYSTEM_NL_INLINE_2025_GAAP_OTHER,
+            DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
             DISCLOSURE_SYSTEM_NL_INLINE_MULTI_TARGET,
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
