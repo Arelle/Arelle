@@ -22,17 +22,14 @@ import os
 import time
 from decimal import Decimal, InvalidOperation
 from optparse import Values
-from typing import Any, Literal, TypeAlias
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias
 
 import regex as re
 from lxml import etree
 
 from arelle import XbrlConst, XmlUtil, XmlValidate, ValidateXbrlDimensions
-from arelle.Cntlr import Cntlr
 from arelle.ModelDocument import ModelDocument, Type
 from arelle.ModelInstanceObject import ModelFact
-from arelle.ModelObject import ModelObject
-from arelle.ModelXbrl import ModelXbrl
 from arelle.typing import TypeGetText
 from arelle.Validate import Validate
 from arelle.Version import authorLabel, copyrightLabel
@@ -44,7 +41,12 @@ _streamingExtensionsCheck = True  # check streaming if enabled except for CmdLin
 _streamingExtensionsValidate = False
 _streamingValidatePlugin = False
 
-iterparseType: TypeAlias = etree.iterparse[tuple[Literal["start", "end", "comment", "pi"], etree._Element]]
+if TYPE_CHECKING:
+    from arelle.Cntlr import Cntlr
+    from arelle.ModelObject import ModelObject
+    from arelle.ModelXbrl import ModelXbrl
+
+    iterparseType: TypeAlias = etree.iterparse[tuple[Literal["start", "end", "comment", "pi"], etree._Element]]
 
 
 class NotInstanceDocumentException(Exception):
