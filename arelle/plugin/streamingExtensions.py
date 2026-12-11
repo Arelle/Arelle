@@ -15,28 +15,46 @@ Calls these plug-in classes:
    Streaming.Finish(modelXbrl): notifies that streaming is finished
 """
 
-import io, os, time, sys, gc
-import regex as re
+from __future__ import annotations
+
+import io
+import os
+import time
 from decimal import Decimal, InvalidOperation
+from optparse import Values
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias
+
+import regex as re
 from lxml import etree
+
 from arelle import XbrlConst, XmlUtil, XmlValidate, ValidateXbrlDimensions
 from arelle.ModelDocument import ModelDocument, Type
-from arelle.ModelObjectFactory import parser
-from arelle.ModelObject import ModelObject
 from arelle.ModelInstanceObject import ModelFact
+from arelle.typing import TypeGetText
 from arelle.Validate import Validate
 from arelle.Version import authorLabel, copyrightLabel
-from arelle.HashUtil import md5hash, Md5Sum
+from arelle.HashUtil import Md5Sum
+
+_: TypeGetText
 
 _streamingExtensionsCheck = True  # check streaming if enabled except for CmdLine, then only when requested
 _streamingExtensionsValidate = False
 _streamingValidatePlugin = False
 
+if TYPE_CHECKING:
+    from arelle.Cntlr import Cntlr
+    from arelle.ModelObject import ModelObject
+    from arelle.ModelXbrl import ModelXbrl
+
+    iterparseType: TypeAlias = etree.iterparse[tuple[Literal["start", "end", "comment", "pi"], etree._Element]]
+
+
 class NotInstanceDocumentException(Exception):
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
-def precedingProcessingInstruction(elt, target):
+
+def precedingProcessingInstruction(elt: etree._Element, target: str) -> etree._ProcessingInstruction | None:
     pi = elt.getprevious()
     while pi is not None:
         if isinstance(pi, etree._ProcessingInstruction) and pi.target == target:
@@ -44,7 +62,8 @@ def precedingProcessingInstruction(elt, target):
         pi = pi.getprevious()
     return None
 
-def childProcessingInstruction(elt, target, reversed=False):
+
+def childProcessingInstruction(elt: etree._Element, target: str, reversed: bool = False) -> etree._ProcessingInstruction | None:
     for pi in elt.iterchildren(reversed=reversed):
         if isinstance(pi, etree._ProcessingInstruction):
             if pi.target == target:
@@ -53,7 +72,8 @@ def childProcessingInstruction(elt, target, reversed=False):
             break
     return None
 
-def precedingComment(elt):
+
+def precedingComment(elt: etree._Element) -> str | None:
     c = elt.getprevious()
     comment = ""
     while c is not None:
@@ -62,15 +82,16 @@ def precedingComment(elt):
         c = c.getprevious()
     return comment or None
 
-def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
+
+def streamingExtensionsLoader(modelXbrl: ModelXbrl, mappedUri: str, filepath: str, *args: Any, **kwargs: Any) -> ModelDocument | Exception | None:
     # check if big instance and has header with an initial incomplete tree walk (just 2 elements
     if not _streamingExtensionsCheck:
         return None
 
     # track whether modelXbrl has been validated by this streaming extension
-    modelXbrl._streamingExtensionValidated = False
+    modelXbrl._streamingExtensionValidated = False  # type: ignore[attr-defined]
 
-    def logSyntaxErrors(parsercontext):
+    def logSyntaxErrors(parsercontext: iterparseType) -> None:
         for error in parsercontext.error_log:
             modelXbrl.error("xmlSchema:syntax",
                     _("%(error)s, %(fileName)s, line %(line)s, column %(column)s, %(sourceAction)s source element"),
@@ -78,7 +99,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                     error=error.message, line=error.line, column=error.column, sourceAction="streaming")
     # note: written for iterparse of lxml prior to version 3.3, otherwise rewrite to use XmlPullParser ###
     # note: iterparse wants a binary file, but file is text mode
-    _file, = modelXbrl.fileSource.file(filepath, binary=True)
+    _file, = modelXbrl.fileSource.file(filepath, binary=True)  # type: ignore[misc]
     startedAt = time.time()
     modelXbrl.profileActivity()
     """ this seems twice as slow as iterparse
@@ -132,17 +153,17 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
     """
     foundErrors = False
     foundInstance = False
-    streamingAspects = None
+    streamingAspects: dict[str, str] | None = None
     creationSoftwareComment = None
     instInfoNumRootFacts = 0
     numElts = 0
-    elt = None
-    instInfoContext = etree.iterparse(_file, events=("start","end"), huge_tree=True)
+    elt: etree._Element | None = None
+    instInfoContext = etree.iterparse(_file, events=("start", "end"), huge_tree=True)
     try:
         for event, elt in instInfoContext:
             if event == "start":
                 if elt.getparent() is not None:
-                    if elt.getparent().tag == "{http://www.xbrl.org/2003/instance}xbrl":
+                    if elt.getparent().tag == "{http://www.xbrl.org/2003/instance}xbrl":  # type: ignore[union-attr]
                         if not foundInstance:
                             foundInstance = True
                             pi = precedingProcessingInstruction(elt, "xbrl-streamable-instance")
@@ -152,7 +173,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                                 streamingAspects = dict(pi.attrib.copy())
                                 if creationSoftwareComment is None:
                                     creationSoftwareComment = precedingComment(elt)
-                        if not elt.tag.startswith("{http://www.xbrl.org/"):
+                        if not elt.tag.startswith("{http://www.xbrl.org/"):  # type: ignore[union-attr,arg-type]
                             instInfoNumRootFacts += 1
                             if instInfoNumRootFacts % 1000 == 0:
                                 modelXbrl.profileActivity("... streaming tree check", minTimeToShow=20.0)
@@ -169,7 +190,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                 numElts += 1
                 if numElts % 1000 == 0 and elt.getparent() is not None:
                     while elt.getprevious() is not None and elt.getparent() is not None:
-                        del elt.getparent()[0]
+                        del elt.getparent()[0]  # type: ignore[union-attr]
     except etree.XMLSyntaxError as err:
         modelXbrl.error("xmlSchema:syntax",
                 _("Unrecoverable error: %(error)s"),
@@ -177,7 +198,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
         _file.close()
         return err
 
-    _file.seek(0,io.SEEK_SET) # allow reparsing
+    _file.seek(0, io.SEEK_SET)  # allow reparsing
     if not foundInstance or streamingAspects is None:
         del elt
         _file.close()
@@ -185,7 +206,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
     modelXbrl.profileStat(_("streaming tree check"), time.time() - startedAt)
     startedAt = time.time()
     try:
-        version = Decimal(streamingAspects.get("version"))
+        version = Decimal(streamingAspects.get("version"))  # type: ignore[arg-type]
         if int(version) != 1:
             modelXbrl.error("streamingExtensions:unsupportedVersion",
                     _("Streaming version %(version)s, major version number must be 1"),
@@ -222,7 +243,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
             incompatibleValidations.append("GFM")
         if _validateDisclosureSystem and _disclosureSystem.validationType == "HMRC":
             incompatibleValidations.append("HMRC")
-        if modelXbrl.modelManager.validateCalcLB:
+        if modelXbrl.modelManager.validateCalcLB:  # type: ignore[attr-defined]
             incompatibleValidations.append("calculation LB")
         if incompatibleValidations:
             modelXbrl.error("streamingExtensions:incompatibleValidation",
@@ -232,11 +253,11 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
     if instInfoContext.error_log:
         foundErrors = True
     logSyntaxErrors(instInfoContext)
-    del instInfoContext # dereference
+    del instInfoContext  # dereference
 
     for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.BlockStreaming"):
         _blockingPluginName = pluginMethod(modelXbrl)
-        if _blockingPluginName: # name of blocking plugin is returned
+        if _blockingPluginName:  # name of blocking plugin is returned
             modelXbrl.error("streamingExtensions:incompatiblePlugIn",
                     _("Streaming instance not supported by plugin %(blockingPlugin)s"),
                     modelObject=modelXbrl, blockingPlugin=_blockingPluginName)
@@ -247,309 +268,59 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
         return None
 
     _encoding = XmlUtil.encoding(_file.read(512))
-    _file.seek(0,io.SEEK_SET) # allow reparsing
+    _file.seek(0, io.SEEK_SET)  # allow reparsing
 
     if _streamingExtensionsValidate:
         validator = Validate(modelXbrl)
         instValidator = validator.instValidator
 
-    contextBuffer = []
-    contextsToDrop = []
-    unitBuffer = []
-    unitsToDrop = []
-    footnoteBuffer = []
-    footnoteLinksToDrop = []
+    contextBuffer: list[Any] = []
+    contextsToDrop: list[Any] = []
+    unitBuffer: list[Any] = []
+    unitsToDrop: list[Any] = []
+    footnoteBuffer: list[Any] = []
+    footnoteLinksToDrop: list[Any] = []
 
     _streamingFactsPlugin = any(True for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.Facts"))
     _streamingValidateFactsPlugin = (_streamingExtensionsValidate and
                                      any(True for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.ValidateFacts")))
 
-    """ this is very much slower than iterparse
-    class modelLoaderTarget():
-        def __init__(self, element_factory=None, parser=None):
-            self.newTree = True
-            self.currentMdlObj = None
-            self.beforeInstanceStream = True
-            self.beforeStartStreamingPlugin = True
-            self.numRootFacts = 1
-            modelXbrl.makeelementParentModelObject = None
-            modelXbrl.isStreamingMode = True
-            self.factsCheckVersion = None
-            self.factsCheckMd5s = Md5Sum()
-        def start(self, tag, attrib, nsmap=None):
-            modelXbrl.makeelementParentModelObject = self.currentMdlObj # pass parent to makeelement for ModelObjectFactory
-            mdlObj = _parser.makeelement(tag, attrib=attrib, nsmap=nsmap)
-            mdlObj.sourceline = 1
-            if self.newTree:
-                self.newTree = False
-                self.currentMdlObj = mdlObj
-                modelDocument = ModelDocument(modelXbrl, Type.INSTANCE, mappedUri, filepath, mdlObj.getroottree())
-                modelXbrl.modelDocument = modelDocument # needed for incremental validation
-                mdlObj.init(modelDocument)
-                modelDocument.parser = _parser # needed for XmlUtil addChild's makeelement
-                modelDocument.parserLookupName = _parserLookupName
-                modelDocument.parserLookupClass = _parserLookupClass
-                modelDocument.xmlRootElement = mdlObj
-                modelDocument.schemaLocationElements.add(mdlObj)
-                modelDocument.documentEncoding = _encoding
-                modelDocument._creationSoftwareComment = creationSoftwareComment
-                modelXbrl.info("streamingExtensions:streaming",
-                               _("Stream processing this instance."),
-                               modelObject = modelDocument)
-            else:
-                self.currentMdlObj.append(mdlObj)
-                self.currentMdlObj = mdlObj
-                mdlObj._init()
-                ns = mdlObj.namespaceURI
-                ln = mdlObj.localName
-                if (self.beforeInstanceStream and (
-                    (ns == XbrlConst.link and ln not in ("schemaRef", "linkbaseRef")) or
-                    (ns == XbrlConst.xbrli and ln in ("context", "unit")) or
-                    (ns not in (XbrlConst.link, XbrlConst.xbrli)))):
-                    self.beforeInstanceStream = False
-                    if _streamingExtensionsValidate:
-                        instValidator.validate(modelXbrl, modelXbrl.modelManager.formulaOptions.typedParameters(modelXbrl.prefixedNamespaces))
-                    else: # need default dimensions
-                        ValidateXbrlDimensions.loadDimensionDefaults(modelXbrl)
-                elif not self.beforeInstanceStream and self.beforeStartStreamingPlugin:
-                    for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.Start"):
-                        pluginMethod(modelXbrl)
-                    self.beforeStartStreamingPlugin = False
-            return mdlObj
-        def end(self, tag):
-            modelDocument = modelXbrl.modelDocument
-            mdlObj = self.currentMdlObj
-            parentMdlObj = mdlObj.getparent()
-            self.currentMdlObj = parentMdlObj
-            ns = mdlObj.namespaceURI
-            ln = mdlObj.localName
-            if ns == XbrlConst.xbrli:
-                if ln == "context":
-                    if mdlObj.get("sticky"):
-                        del mdlObj.attrib["sticky"]
-                        XmlValidate.validate(modelXbrl, mdlObj)
-                        modelDocument.contextDiscover(mdlObj)
-                    else:
-                        if _streamingExtensionsValidate and len(contextBuffer) >= contextBufferLimit:
-                            # drop before adding as dropped may have same id as added
-                            cntx = contextBuffer.pop(0)
-                            if _streamingValidateFactsPlugin:
-                                contextsToDrop.append(cntx)
-                            else:
-                                dropContext(modelXbrl, cntx)
-                                del parentMdlObj[parentMdlObj.index(cntx)]
-                            cntx = None
-                        #>>XmlValidate.validate(modelXbrl, mdlObj)
-                        #>>modelDocument.contextDiscover(mdlObj)
-                        if contextBufferLimit.is_finite():
-                            contextBuffer.append(mdlObj)
-                    if _streamingExtensionsValidate:
-                        contextsToCheck = (mdlObj,)
-                        instValidator.checkContexts(contextsToCheck)
-                        if modelXbrl.hasXDT:
-                            instValidator.checkContextsDimensions(contextsToCheck)
-                        del contextsToCheck # dereference
-                elif ln == "unit":
-                    if _streamingExtensionsValidate and len(unitBuffer) >= unitBufferLimit:
-                        # drop before adding as dropped may have same id as added
-                        unit = unitBuffer.pop(0)
-                        if _streamingValidateFactsPlugin:
-                            unitsToDrop.append(unit)
-                        else:
-                            dropUnit(modelXbrl, unit)
-                            del parentMdlObj[parentMdlObj.index(unit)]
-                        unit = None
-                    #>>XmlValidate.validate(modelXbrl, mdlObj)
-                    #>>modelDocument.unitDiscover(mdlObj)
-                    if unitBufferLimit.is_finite():
-                        unitBuffer.append(mdlObj)
-                    if _streamingExtensionsValidate:
-                        instValidator.checkUnits( (mdlObj,) )
-                elif ln == "xbrl": # end of document
-                    # check remaining batched facts if any
-                    if _streamingValidateFactsPlugin:
-                        # plugin attempts to process batch of all root facts not yet processed (not just current one)
-                        # finish any final batch of facts
-                        if len(modelXbrl.facts) > 0:
-                            factsToCheck = modelXbrl.facts.copy()
-                            factsHaveBeenProcessed = True
-                            # can block facts deletion if required data not yet available, such as numeric unit for DpmDB
-                            for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.ValidateFacts"):
-                                if not pluginMethod(modelXbrl, factsToCheck):
-                                    factsHaveBeenProcessed = False
-                            if factsHaveBeenProcessed:
-                                for fact in factsToCheck:
-                                    dropFact(modelXbrl, fact, modelXbrl.facts)
-                                    del parentMdlObj[parentMdlObj.index(fact)]
-                                for cntx in contextsToDrop:
-                                    dropContext(modelXbrl, cntx)
-                                    del parentMdlObj[parentMdlObj.index(cntx)]
-                                for unit in unitsToDrop:
-                                    dropUnit(modelXbrl, unit)
-                                    del parentMdlObj[parentMdlObj.index(unit)]
-                                for footnoteLink in footnoteLinksToDrop:
-                                    dropFootnoteLink(modelXbrl, footnoteLink)
-                                    del parentMdlObj[parentMdlObj.index(footnoteLink)]
-                                fact = cntx = unit = footnoteLink = None
-                                del contextsToDrop[:]
-                                del unitsToDrop[:]
-                                del footnoteLinksToDrop[:]
-                            del factsToCheck
-                    # check remaining footnote refs
-                    for footnoteLink in footnoteBuffer:
-                        checkFootnoteHrefs(modelXbrl, footnoteLink)
-                    for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.Finish"):
-                        pluginMethod(modelXbrl)
-            elif ns == XbrlConst.link:
-                if ln == "footnoteLink":
-                    XmlValidate.validate(modelXbrl, mdlObj)
-                    footnoteLinks = (mdlObj,)
-                    modelDocument.linkbaseDiscover(footnoteLinks, inInstance=True)
-                    if footnoteBufferLimit.is_finite():
-                        footnoteBuffer.append(mdlObj)
-                    if _streamingExtensionsValidate:
-                        instValidator.checkLinks(footnoteLinks)
-                        if len(footnoteBuffer) > footnoteBufferLimit:
-                            # check that hrefObjects for locators were all satisfied
-                                # drop before addition as dropped may have same id as added
-                            footnoteLink = footnoteBuffer.pop(0)
-                            checkFootnoteHrefs(modelXbrl, footnoteLink)
-                            if _streamingValidateFactsPlugin:
-                                footnoteLinksToDrop.append(footnoteLink)
-                            else:
-                                dropFootnoteLink(modelXbrl, footnoteLink)
-                                del parentMdlObj[parentMdlObj.index(footnoteLink)]
-                            footnoteLink = None
-                    footnoteLinks = None
-                elif ln in ("schemaRef", "linkbaseRef"):
-                    modelDocument.discoverHref(mdlObj)
-                elif not modelXbrl.skipDTS:
-                    if ln in ("roleRef", "arcroleRef"):
-                        modelDocument.linkbaseDiscover((mdlObj,), inInstance=True)
-            elif parentMdlObj.qname == XbrlConst.qnXbrliXbrl:
-                self.numRootFacts += 1
-                #>>XmlValidate.validate(modelXbrl, mdlObj)
-                #>>modelDocument.factDiscover(mdlObj, modelXbrl.facts)
-                if self.factsCheckVersion:
-                    self.factCheckFact(mdlObj)
-                if _streamingExtensionsValidate or _streamingValidateFactsPlugin:
-                    factsToCheck = (mdlObj,)  # validate current fact by itself
-                    if _streamingExtensionsValidate:
-                        instValidator.checkFacts(factsToCheck)
-                        if modelXbrl.hasXDT:
-                            instValidator.checkFactsDimensions(factsToCheck)
-                    if _streamingValidateFactsPlugin:
-                        # plugin attempts to process batch of all root facts not yet processed (not just current one)
-                        # use batches of 1000 facts
-                        if len(modelXbrl.facts) > 1000:
-                            factsToCheck = modelXbrl.facts.copy()
-                            factsHaveBeenProcessed = True
-                            # can block facts deletion if required data not yet available, such as numeric unit for DpmDB
-                            for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.ValidateFacts"):
-                                if not pluginMethod(modelXbrl, factsToCheck):
-                                    factsHaveBeenProcessed = False
-                            if factsHaveBeenProcessed:
-                                for fact in factsToCheck:
-                                    dropFact(modelXbrl, fact, modelXbrl.facts)
-                                    del parentMdlObj[parentMdlObj.index(fact)]
-                                for cntx in contextsToDrop:
-                                    dropContext(modelXbrl, cntx)
-                                    del parentMdlObj[parentMdlObj.index(cntx)]
-                                for unit in unitsToDrop:
-                                    dropUnit(modelXbrl, unit)
-                                    del parentMdlObj[parentMdlObj.index(unit)]
-                                for footnoteLink in footnoteLinksToDrop:
-                                    dropFootnoteLink(modelXbrl, footnoteLink)
-                                    del parentMdlObj[parentMdlObj.index(footnoteLink)]
-                                fact = cntx = unit = footnoteLink = None
-                                del contextsToDrop[:]
-                                del unitsToDrop[:]
-                                del footnoteLinksToDrop[:]
-                            del factsToCheck # dereference fact or batch of facts
-                    else:
-                        dropFact(modelXbrl, mdlObj, modelXbrl.facts) # single fact has been processed
-                        del parentMdlObj[parentMdlObj.index(mdlObj)]
-                if self.numRootFacts % 1000 == 0:
-                    pass
-                    #modelXbrl.profileActivity("... streaming fact {0} of {1} {2:.2f}%".format(self.numRootFacts, instInfoNumRootFacts,
-                    #                                                                          100.0 * self.numRootFacts / instInfoNumRootFacts),
-                    #                          minTimeToShow=20.0)
-                    gc.collect()
-                    sys.stdout.write ("\rAt fact {} of {} mem {}".format(self.numRootFacts, instInfoNumRootFacts, modelXbrl.modelManager.cntlr.memoryUsed))
-            return mdlObj
-        def data(self, data):
-            self.currentMdlObj.text = data
-        def comment(self, text):
-            pass
-        def pi(self, target, data):
-            if target == "xbrl-facts-check":
-                _match = re.search("([\\w-]+)=[\"']([^\"']+)[\"']", data)
-                if _match:
-                    _matchGroups = _match.groups()
-                    if len(_matchGroups) == 2:
-                        if _matchGroups[0] == "version":
-                            self.factsCheckVersion = _matchGroups[1]
-                        elif _matchGroups[0] == "sum-of-fact-md5s":
-                            try:
-                                expectedMd5 = Md5Sum(_matchGroups[1])
-                                if self.factsCheckMd5s != expectedMd5:
-                                    modelXbrl.warning("streamingExtensions:xbrlFactsCheckWarning",
-                                            _("XBRL facts sum of md5s expected %(expectedMd5)s not matched to actual sum %(actualMd5Sum)s"),
-                                            modelObject=modelXbrl, expectedMd5=expectedMd5, actualMd5Sum=self.factsCheckMd5s)
-                                else:
-                                    modelXbrl.info("info",
-                                            _("Successful XBRL facts sum of md5s."),
-                                            modelObject=modelXbrl)
-                            except ValueError:
-                                modelXbrl.error("streamingExtensions:xbrlFactsCheckError",
-                                        _("Invalid sum-of-md5s %(sumOfMd5)s"),
-                                        modelObject=modelXbrl, sumOfMd5=_matchGroups[1])
-        def close(self):
-            del modelXbrl.makeelementParentModelObject
-            return None
-
-        def factCheckFact(self, fact):
-            self.factsCheckMd5s += fact.md5sum
-            for _tupleFact in fact.modelTupleFacts:
-                self.factCheckFact(_tupleFact)
-
-    _parser, _parserLookupName, _parserLookupClass = parser(modelXbrl, filepath, target=modelLoaderTarget())
-    etree.parse(_file, parser=_parser, base_url=filepath)
-    logSyntaxErrors(_parser)
-    """
     # replace modelLoaderTarget with iterparse (as it now supports CustomElementClassLookup)
-    streamingParserContext = etree.iterparse(_file, events=("start","end"), huge_tree=True)
+    streamingParserContext: iterparseType = etree.iterparse(_file, events=("start", "end"), huge_tree=True)
     from arelle.ModelObjectFactory import setParserElementClassLookup
-    modelXbrl.isStreamingMode = True # must be set before setting element class lookup
-    (_parser, _parserLookupName, _parserLookupClass) = setParserElementClassLookup(streamingParserContext, modelXbrl)
+    modelXbrl.isStreamingMode = True  # type: ignore[attr-defined] # must be set before setting element class lookup
+    _parser, _parserLookupName, _parserLookupClass = setParserElementClassLookup(streamingParserContext, modelXbrl)  # type: ignore[arg-type]
     foundInstance = False
     beforeInstanceStream = beforeStartStreamingPlugin = True
     numRootFacts = 0
     factsCheckVersion = None
-    def factCheckFact(fact):
-        modelDocument._factsCheckMd5s += fact.md5sum
+    modelDocument: ModelDocument | None = None
+
+    def factCheckFact(fact: ModelFact) -> None:
+        modelDocument._factsCheckMd5s += fact.md5sum  # type: ignore[union-attr]
         for _tupleFact in fact.modelTupleFacts:
             factCheckFact(_tupleFact)
+
     for event, mdlObj in streamingParserContext:
         if event == "start":
             if mdlObj.tag == "{http://www.xbrl.org/2003/instance}xbrl":
                 modelDocument = ModelDocument(modelXbrl, Type.INSTANCE, mappedUri, filepath, mdlObj.getroottree())
-                modelXbrl.modelDocument = modelDocument # needed for incremental validation
-                mdlObj.init(modelDocument)
-                modelDocument.parser = _parser # needed for XmlUtil addChild's makeelement
+                modelXbrl.modelDocument = modelDocument  # needed for incremental validation
+                mdlObj.init(modelDocument)  # type: ignore[attr-defined]
+                modelDocument.parser = _parser  # needed for XmlUtil addChild's makeelement
                 modelDocument.parserLookupName = _parserLookupName
                 modelDocument.parserLookupClass = _parserLookupClass
-                modelDocument.xmlRootElement = mdlObj
-                modelDocument.schemaLocationElements.add(mdlObj)
+                modelDocument.xmlRootElement = mdlObj  # type: ignore[assignment]
+                modelDocument.schemaLocationElements.add(mdlObj)  # type: ignore[arg-type]
                 modelDocument.documentEncoding = _encoding
                 modelDocument._creationSoftwareComment = precedingComment(mdlObj)
-                modelDocument._factsCheckMd5s = Md5Sum()
+                modelDocument._factsCheckMd5s = Md5Sum()  # type: ignore[attr-defined]
                 modelXbrl.info("streamingExtensions:streaming",
                                _("Stream processing this instance."),
-                               modelObject = modelDocument)
+                               modelObject=modelDocument)
             elif mdlObj.getparent() is not None:
-                mdlObj._init() # requires discovery as part of start elements
-                if mdlObj.getparent().tag == "{http://www.xbrl.org/2003/instance}xbrl":
+                mdlObj._init()  # type: ignore[attr-defined] # requires discovery as part of start elements
+                if mdlObj.getparent().tag == "{http://www.xbrl.org/2003/instance}xbrl":  # type: ignore[union-attr]
                     if not foundInstance:
                         foundInstance = True
                         pi = precedingProcessingInstruction(mdlObj, "xbrl-facts-check")
@@ -557,8 +328,8 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                             factsCheckVersion = pi.attrib.get("version", None)
                 elif not foundInstance:
                     break
-                ns = mdlObj.qname.namespaceURI
-                ln = mdlObj.qname.localName
+                ns = mdlObj.qname.namespaceURI  # type: ignore[attr-defined]
+                ln = mdlObj.qname.localName  # type: ignore[attr-defined]
                 if beforeInstanceStream:
                     if ((ns == XbrlConst.link and ln not in ("schemaRef", "linkbaseRef")) or
                         (ns == XbrlConst.xbrli and ln in ("context", "unit")) or
@@ -566,7 +337,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                         beforeInstanceStream = False
                         if _streamingExtensionsValidate:
                             instValidator.validate(modelXbrl, modelXbrl.modelManager.formulaOptions.typedParameters(modelXbrl.prefixedNamespaces))
-                        else: # need default dimensions
+                        else:  # need default dimensions
                             ValidateXbrlDimensions.loadDimensionDefaults(modelXbrl)
                 elif not beforeInstanceStream and beforeStartStreamingPlugin:
                     for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.Start"):
@@ -574,14 +345,14 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                     beforeStartStreamingPlugin = False
         elif event == "end":
             parentMdlObj = mdlObj.getparent()
-            ns = mdlObj.namespaceURI
-            ln = mdlObj.localName
+            ns = mdlObj.namespaceURI  # type: ignore[attr-defined]
+            ln = mdlObj.localName  # type: ignore[attr-defined]
             if ns == XbrlConst.xbrli:
                 if ln == "context":
                     if mdlObj.get("sticky"):
                         del mdlObj.attrib["sticky"]
-                        XmlValidate.validate(modelXbrl, mdlObj)
-                        modelDocument.contextDiscover(mdlObj)
+                        XmlValidate.validate(modelXbrl, mdlObj)  # type: ignore[arg-type]
+                        modelDocument.contextDiscover(mdlObj)  # type: ignore[union-attr,arg-type]
                     else:
                         if len(contextBuffer) >= contextBufferLimit:
                             # drop before adding as dropped may have same id as added
@@ -590,17 +361,16 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                                 contextsToDrop.append(cntx)
                             else:
                                 dropContext(modelXbrl, cntx)
-                                #>>del parentMdlObj[parentMdlObj.index(cntx)]
                             cntx = None
-                        XmlValidate.validate(modelXbrl, mdlObj)
-                        modelDocument.contextDiscover(mdlObj)
+                        XmlValidate.validate(modelXbrl, mdlObj)  # type: ignore[arg-type]
+                        modelDocument.contextDiscover(mdlObj)  # type: ignore[union-attr,arg-type]
                         if contextBufferLimit.is_finite():
                             contextBuffer.append(mdlObj)
                     if _streamingExtensionsValidate:
                         contextsToCheck = (mdlObj,)
-                        instValidator.checkContexts(contextsToCheck)
+                        instValidator.checkContexts(contextsToCheck)  # type: ignore[arg-type]
                         if modelXbrl.hasXDT:
-                            instValidator.checkContextsDimensions(contextsToCheck)
+                            instValidator.checkContextsDimensions(contextsToCheck)  # type: ignore[arg-type]
                         del contextsToCheck # dereference
                 elif ln == "unit":
                     if len(unitBuffer) >= unitBufferLimit:
@@ -610,21 +380,20 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                             unitsToDrop.append(unit)
                         else:
                             dropUnit(modelXbrl, unit)
-                            #>>del parentMdlObj[parentMdlObj.index(unit)]
                         unit = None
-                    XmlValidate.validate(modelXbrl, mdlObj)
-                    modelDocument.unitDiscover(mdlObj)
+                    XmlValidate.validate(modelXbrl, mdlObj)  # type: ignore[arg-type]
+                    modelDocument.unitDiscover(mdlObj)  # type: ignore[union-attr,arg-type]
                     if unitBufferLimit.is_finite():
                         unitBuffer.append(mdlObj)
                     if _streamingExtensionsValidate:
-                        instValidator.checkUnits( (mdlObj,) )
-                elif ln == "xbrl": # end of document
+                        instValidator.checkUnits((mdlObj,))  # type: ignore[arg-type]
+                elif ln == "xbrl":  # end of document
                     # check remaining batched facts if any
                     if _streamingFactsPlugin or _streamingValidateFactsPlugin:
                         # plugin attempts to process batch of all root facts not yet processed (not just current one)
                         # finish any final batch of facts
                         if len(modelXbrl.facts) > 0:
-                            factsToCheck = modelXbrl.facts.copy()
+                            factsToCheck: list[ModelFact] = modelXbrl.facts.copy()
                             # can block facts deletion if required data not yet available, such as numeric unit for DpmDB
                             if _streamingValidateFactsPlugin:
                                 for pluginMethod in modelXbrl.modelManager.cntlr.plugins.hooks("Streaming.ValidateFacts"):
@@ -634,17 +403,13 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                                     pluginMethod(modelXbrl, factsToCheck)
                             for fact in factsToCheck:
                                 dropFact(modelXbrl, fact, modelXbrl.facts)
-                                #>>del parentMdlObj[parentMdlObj.index(fact)]
                             for cntx in contextsToDrop:
                                 dropContext(modelXbrl, cntx)
-                                #>>del parentMdlObj[parentMdlObj.index(cntx)]
                             for unit in unitsToDrop:
                                 dropUnit(modelXbrl, unit)
-                                #>>del parentMdlObj[parentMdlObj.index(unit)]
                             for footnoteLink in footnoteLinksToDrop:
                                 dropFootnoteLink(modelXbrl, footnoteLink)
-                                #>>del parentMdlObj[parentMdlObj.index(footnoteLink)]
-                            fact = cntx = unit = footnoteLink = None
+                            fact = cntx = unit = footnoteLink = None  # type: ignore[assignment]
                             del contextsToDrop[:]
                             del unitsToDrop[:]
                             del footnoteLinksToDrop[:]
@@ -653,7 +418,7 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                     for footnoteLink in footnoteBuffer:
                         checkFootnoteHrefs(modelXbrl, footnoteLink)
                     pi = childProcessingInstruction(mdlObj, "xbrl-facts-check", reversed=True)
-                    if pi is not None: # attrib is in .text, not attrib, no idea why!!!
+                    if pi is not None:  # attrib is in .text, not attrib, no idea why!!!
                         _match = re.search("([\\w-]+)=[\"']([^\"']+)[\"']", pi.text)
                         if _match:
                             _matchGroups = _match.groups()
@@ -661,10 +426,10 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                                 if _matchGroups[0] == "sum-of-fact-md5s":
                                     try:
                                         expectedMd5 = Md5Sum(_matchGroups[1])
-                                        if modelDocument._factsCheckMd5s != expectedMd5:
+                                        if modelDocument._factsCheckMd5s != expectedMd5:  # type: ignore[union-attr]
                                             modelXbrl.warning("streamingExtensions:xbrlFactsCheckWarning",
                                                     _("XBRL facts sum of md5s expected %(expectedMd5)s not matched to actual sum %(actualMd5Sum)s"),
-                                                    modelObject=modelXbrl, expectedMd5=expectedMd5, actualMd5Sum=modelDocument._factsCheckMd5s)
+                                                    modelObject=modelXbrl, expectedMd5=expectedMd5, actualMd5Sum=modelDocument._factsCheckMd5s)  # type: ignore[union-attr]
                                         else:
                                             modelXbrl.info("info",
                                                     _("Successful XBRL facts sum of md5s."),
@@ -681,37 +446,36 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                             pluginMethod(modelXbrl)
             elif ns == XbrlConst.link:
                 if ln in ("schemaRef", "linkbaseRef"):
-                    modelDocument.discoverHref(mdlObj, urlRewritePluginClass="ModelDocument.InstanceSchemaRefRewriter")
+                    modelDocument.discoverHref(mdlObj, urlRewritePluginClass="ModelDocument.InstanceSchemaRefRewriter")  # type: ignore[union-attr,arg-type]
                 elif ln in ("roleRef", "arcroleRef"):
-                    modelDocument.linkbaseDiscover((mdlObj,), inInstance=True)
+                    modelDocument.linkbaseDiscover((mdlObj,), inInstance=True)  # type: ignore[union-attr,arg-type]
                 elif ln == "footnoteLink":
-                    XmlValidate.validate(modelXbrl, mdlObj)
+                    XmlValidate.validate(modelXbrl, mdlObj)  # type: ignore[arg-type]
                     footnoteLinks = (mdlObj,)
-                    modelDocument.linkbaseDiscover(footnoteLinks, inInstance=True)
+                    modelDocument.linkbaseDiscover(footnoteLinks, inInstance=True)  # type: ignore[union-attr,arg-type]
                     if footnoteBufferLimit.is_finite():
                         footnoteBuffer.append(mdlObj)
                     if _streamingExtensionsValidate:
-                        instValidator.checkLinks(footnoteLinks)
+                        instValidator.checkLinks(footnoteLinks)  # type: ignore[arg-type]
                         if len(footnoteBuffer) > footnoteBufferLimit:
                             # check that hrefObjects for locators were all satisfied
-                                # drop before addition as dropped may have same id as added
+                            # drop before addition as dropped may have same id as added
                             footnoteLink = footnoteBuffer.pop(0)
                             checkFootnoteHrefs(modelXbrl, footnoteLink)
                             if _streamingValidateFactsPlugin:
                                 footnoteLinksToDrop.append(footnoteLink)
                             else:
                                 dropFootnoteLink(modelXbrl, footnoteLink)
-                                #>>del parentMdlObj[parentMdlObj.index(footnoteLink)]
                             footnoteLink = None
-                    footnoteLinks = None
-            elif parentMdlObj.qname == XbrlConst.qnXbrliXbrl and isinstance(mdlObj, ModelFact):
+                    footnoteLinks = None  # type: ignore[assignment]
+            elif parentMdlObj.qname == XbrlConst.qnXbrliXbrl and isinstance(mdlObj, ModelFact):  # type: ignore[union-attr]
                 numRootFacts += 1
                 XmlValidate.validate(modelXbrl, mdlObj)
-                modelDocument.factDiscover(mdlObj, modelXbrl.facts)
+                modelDocument.factDiscover(mdlObj, modelXbrl.facts)  # type: ignore[union-attr]
                 if factsCheckVersion:
                     factCheckFact(mdlObj)
                 if _streamingExtensionsValidate or _streamingFactsPlugin or _streamingValidateFactsPlugin:
-                    factsToCheck = (mdlObj,)  # validate current fact by itself
+                    factsToCheck = [mdlObj]  # validate current fact by itself
                     if _streamingExtensionsValidate:
                         instValidator.checkFacts(factsToCheck)
                         if modelXbrl.hasXDT:
@@ -730,31 +494,21 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
                                     pluginMethod(modelXbrl, factsToCheck)
                             for fact in factsToCheck:
                                 dropFact(modelXbrl, fact, modelXbrl.facts)
-                                #>>del parentMdlObj[parentMdlObj.index(fact)]
                             for cntx in contextsToDrop:
                                 dropContext(modelXbrl, cntx)
-                                #>>del parentMdlObj[parentMdlObj.index(cntx)]
                             for unit in unitsToDrop:
                                 dropUnit(modelXbrl, unit)
-                                #>>del parentMdlObj[parentMdlObj.index(unit)]
                             for footnoteLink in footnoteLinksToDrop:
                                 dropFootnoteLink(modelXbrl, footnoteLink)
-                                #>>del parentMdlObj[parentMdlObj.index(footnoteLink)]
-                            fact = cntx = unit = footnoteLink = None
+                            fact = cntx = unit = footnoteLink = None   # type: ignore[assignment]
                             del contextsToDrop[:]
                             del unitsToDrop[:]
                             del footnoteLinksToDrop[:]
-                            del factsToCheck # dereference fact or batch of facts
+                            del factsToCheck  # dereference fact or batch of facts
                     else:
-                        dropFact(modelXbrl, mdlObj, modelXbrl.facts) # single fact has been processed
-                        #>>del parentMdlObj[parentMdlObj.index(mdlObj)]
+                        dropFact(modelXbrl, mdlObj, modelXbrl.facts)  # single fact has been processed
                 if numRootFacts % 1000 == 0:
                     pass
-                    #modelXbrl.profileActivity("... streaming fact {0} of {1} {2:.2f}%".format(self.numRootFacts, instInfoNumRootFacts,
-                    #                                                                          100.0 * self.numRootFacts / instInfoNumRootFacts),
-                    #                          minTimeToShow=20.0)
-                    #gc.collect()
-                    #sys.stdout.write ("\rAt fact {} of {} mem {}".format(numRootFacts, instInfoNumRootFacts, modelXbrl.modelManager.cntlr.memoryUsed))
     if mdlObj is not None:
         mdlObj.clear()
     del _parser, _parserLookupName, _parserLookupClass
@@ -764,44 +518,50 @@ def streamingExtensionsLoader(modelXbrl, mappedUri, filepath, *args, **kwargs):
         del instValidator
         validator.close()
         # track that modelXbrl has been validated by this streaming extension
-        modelXbrl._streamingExtensionValidated = True
+        modelXbrl._streamingExtensionValidated = True  # type: ignore[attr-defined]
 
     modelXbrl.profileStat(_("streaming complete"), time.time() - startedAt)
     return modelXbrl.modelDocument
 
-def checkFootnoteHrefs(modelXbrl, footnoteLink):
+
+def checkFootnoteHrefs(modelXbrl: ModelXbrl, footnoteLink: ModelObject) -> None:
     for locElt in footnoteLink.iterchildren(tag="{http://www.xbrl.org/2003/linkbase}loc"):
         for hrefElt, _doc, _id in footnoteLink.modelDocument.hrefObjects:
-            if locElt == hrefElt and id not in footnoteLink.modelDocument.idObjects:
+            if locElt == hrefElt and _id not in footnoteLink.modelDocument.idObjects:
                 modelXbrl.error("streamingExtensions:footnoteId",
                         _("Footnote id %(id)s not matched to fact in buffered region"),
-                        modelObject=footnoteLink, id=id)
+                        modelObject=footnoteLink, id=_id)
 
-def dropContext(modelXbrl, cntx):
-    del modelXbrl.contexts[cntx.id]
+
+def dropContext(modelXbrl: ModelXbrl, cntx: ModelObject) -> None:
+    del modelXbrl.contexts[cntx.id]  # type: ignore[arg-type]
     dropObject(modelXbrl, cntx)
 
-def dropUnit(modelXbrl, unit):
-    del modelXbrl.units[unit.id]
+
+def dropUnit(modelXbrl: ModelXbrl, unit: ModelObject) -> None:
+    del modelXbrl.units[unit.id]  # type: ignore[arg-type]
     dropObject(modelXbrl, unit)
 
-def dropFootnoteLink(modelXbrl, footnoteLink):
+
+def dropFootnoteLink(modelXbrl: ModelXbrl, footnoteLink: ModelObject) -> None:
     for baseSet in modelXbrl.baseSets.values():
         if footnoteLink in baseSet:
             baseSet.remove(footnoteLink)
     dropObject(modelXbrl, footnoteLink)
 
-def dropFact(modelXbrl, fact, facts):
+
+def dropFact(modelXbrl: ModelXbrl, fact: ModelFact, facts: list[ModelFact]) -> None:
     while fact.modelTupleFacts:
         dropFact(modelXbrl, fact.modelTupleFacts[0], fact.modelTupleFacts)
     modelXbrl.factsInInstance.discard(fact)
     facts.remove(fact)
-    modelXbrl.modelObjects[fact.objectIndex] = None # objects found by index, can't remove position from list
+    modelXbrl.modelObjects[fact.objectIndex] = None  # type: ignore[call-overload] # objects found by index, can't remove position from list
     if fact.id:
         fact.modelDocument.idObjects.pop(fact.id, None)
     fact.clear()
 
-def dropObject(modelXbrl, mdlObj):
+
+def dropObject(modelXbrl: ModelXbrl, mdlObj: ModelObject) -> None:
     for childObj in mdlObj.iterchildren():
         dropObject(modelXbrl, childObj)
     if mdlObj.qname == XbrlConst.qnLinkLoc:
@@ -809,26 +569,20 @@ def dropObject(modelXbrl, mdlObj):
         removedHrefs = [i for i, hrefObj in enumerate(hrefs) if mdlObj == hrefObj[0]]
         for i in removedHrefs:
             del hrefs[i]
-    modelXbrl.modelObjects[mdlObj.objectIndex] = None # objects found by index, can't remove position from list
+    modelXbrl.modelObjects[mdlObj.objectIndex] = None  # type: ignore[call-overload] # objects found by index, can't remove position from list
     if mdlObj.id:
         mdlObj.modelDocument.idObjects.pop(mdlObj.id, None)
     mdlObj.clear()
 
-"""
-def streamingOptionsExtender(parser):
-    parser.add_option("--check-streaming",
-                      action="store_true",
-                      dest="check_streaming",
-                      help=_('Check streamability of instance document."'))
-"""
 
-def streamingExtensionsSetup(cntlr, options, *args, **kwargs):
+def streamingExtensionsSetup(cntlr: Cntlr, options: Values, *args: Any, **kwargs: Any) -> None:
     global _streamingExtensionsValidate
     # streaming only checked in CmdLine/web server mode if requested
     # _streamingExtensionsCheck = getattr(options, 'check_streaming', False)
     _streamingExtensionsValidate = options.validate
 
-def streamingExtensionsIsValidated(modelXbrl, *args, **kwargs):
+
+def streamingExtensionsIsValidated(modelXbrl: ModelXbrl, *args: Any, **kwargs: Any) -> bool:
     return getattr(modelXbrl, "_streamingExtensionValidated", False)
 
 """
