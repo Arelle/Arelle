@@ -607,13 +607,21 @@ class ValidateXbrl:
                                      statusMsg=_("compiling formulae and rendering tables") if (modelXbrl.hasFormulae and modelXbrl.modelRenderingTables)
                                      else (_("compiling formulae") if modelXbrl.hasFormulae
                                            else _("compiling rendering tables")),
-                                     # block executing formulas when validating if hasFormula is False (e.g., --formula=none)
-                                     compileOnly=bool(modelXbrl.modelRenderingTables) and not modelXbrl.hasFormulae)
+                                     compileOnly=not self.runsFormulas(modelXbrl))
 
         for pluginXbrlMethod in self.modelXbrl.modelManager.cntlr.plugins.hooks("Validate.Finally"):
             pluginXbrlMethod(self)
 
         modelXbrl.modelManager.showStatus(_("ready"), 2000)
+
+    @staticmethod
+    def runsFormulas(modelXbrl: ModelXbrl) -> bool:
+        """Whether validation runs the formulas, not only compiles them: when there is a report
+        for them to run on. Any --formula option is handled by the caller (CntlrCmdLine), which
+        turns hasFormulae off here and then compiles or runs them as asked."""
+        assert modelXbrl.modelDocument is not None
+        hasReport = modelXbrl.modelDocument.type in ModelDocumentType.INSTANCETYPES
+        return modelXbrl.hasFormulae and hasReport
 
     def checkLinks(self, modelLinks: set[ModelLink]) -> None:
         for modelLink in modelLinks:
