@@ -317,7 +317,7 @@ class ValidateXbrl:
         # instance checks
         modelXbrl.modelManager.showStatus(_("validating instance"))
         assert modelXbrl.modelDocument is not None, _("Instance has no ModelDocument object")
-        if modelXbrl.modelDocument.type in (ModelDocumentType.INSTANCE, ModelDocumentType.INLINEXBRL, ModelDocumentType.INLINEXBRLDOCUMENTSET):
+        if modelXbrl.modelDocument.type in ModelDocumentType.INSTANCETYPES:
             self.checkFacts(modelXbrl.facts)
             self.checkContexts(self.modelXbrl.contexts.values())
             self.checkUnits(self.modelXbrl.units.values())
