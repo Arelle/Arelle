@@ -1,7 +1,7 @@
 # Running integration test scripts
 
 > Note: Conformance suites are run using a different entry point.
-> See `tests/integration_tests/validation/README.md` for more information.
+> See [the conformance suite README](../validation/README.md) for more information.
 
 ### Run scripts directly:
 Run the following to view script runner options:
