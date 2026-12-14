@@ -35,7 +35,7 @@
     />
     <DisclosureSystem
             names="arl-2026-multi-target-preview"
-            description="Checks for 2025 multi-target rules"
+            description="Checks for 2026 multi-target rules"
             validationType="DBA"
     />
     <DisclosureSystem
