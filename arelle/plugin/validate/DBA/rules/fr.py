@@ -1416,7 +1416,9 @@ def rule_fr89(
 
 @validation(
     hook=ValidationHook.XBRL_FINALLY,
-    disclosureSystems=ARL_DISCLOSURE_SYSTEMS,
+    disclosureSystems=[
+        ARL_2022_PREVIEW
+    ],
 )
 def rule_fr91(
         pluginData: PluginValidationDataExtension,
