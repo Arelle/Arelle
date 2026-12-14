@@ -40,6 +40,9 @@ class ValidationPluginExtension(ValidationPlugin):
     def newPluginData(self, cntlr: Cntlr, validateXbrl: ValidateXbrl | None) -> PluginValidationDataExtension:
         assert validateXbrl is not None
         disclosureSystem = validateXbrl.disclosureSystem.name
+        namespaceDocs = validateXbrl.modelXbrl.namespaceDocs
+        has2025Namespace = any(ns.startswith("https://www.nltaxonomie.nl/kvk/2025-12-31/") for ns in namespaceDocs)
+        has2026Namespace = any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in namespaceDocs)
         if disclosureSystem == DISCLOSURE_SYSTEM_NT16:
             ifrsNamespace = None
             jenvNamespace = "http://www.nltaxonomie.nl/nt16/jenv/20211208/dictionary/jenv-bw2-data"
@@ -230,7 +233,7 @@ class ValidationPluginExtension(ValidationPlugin):
             ]}
         elif (
             disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2026
-            and any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            and has2026Namespace
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2025-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2026-12-31/bw2-titel9-cor"
@@ -247,7 +250,7 @@ class ValidationPluginExtension(ValidationPlugin):
             disclosureSystem in (
                 DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
                 DISCLOSURE_SYSTEM_NL_INLINE_MULTI_TARGET,
-            ) and any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            ) and has2026Namespace
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2025-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2026-12-31/bw2-titel9-cor"
@@ -260,13 +263,8 @@ class ValidationPluginExtension(ValidationPlugin):
             ]}
         elif (
             disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2024
-            or
-            disclosureSystem in (
-                DISCLOSURE_SYSTEM_NL_INLINE_2025,
-                DISCLOSURE_SYSTEM_NL_INLINE_2026,
-            )
-            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2025-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
-            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            or (disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2025 and not has2025Namespace)
+            or (disclosureSystem == DISCLOSURE_SYSTEM_NL_INLINE_2026 and not has2026Namespace and not has2025Namespace)
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2024-12-31/bw2-titel9-cor"
@@ -286,8 +284,8 @@ class ValidationPluginExtension(ValidationPlugin):
                 DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
                 DISCLOSURE_SYSTEM_NL_INLINE_MULTI_TARGET,
             )
-            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2025-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
-            and not any(ns.startswith("https://www.nltaxonomie.nl/kvk/2026-12-31/") for ns in validateXbrl.modelXbrl.namespaceDocs.keys())
+            and not has2025Namespace
+            and not has2026Namespace
         ):
             ifrsNamespace = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
             jenvNamespace = "https://www.nltaxonomie.nl/bw2-titel9/2024-12-31/bw2-titel9-cor"
