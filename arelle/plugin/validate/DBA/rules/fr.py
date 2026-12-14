@@ -66,6 +66,32 @@ def rule_fr1(
     hook=ValidationHook.XBRL_FINALLY,
     disclosureSystems=ARL_DISCLOSURE_SYSTEMS,
 )
+def rule_fr5(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    DBA.FR5: General meeting date (gsd:DateOfGeneralMeeting) must be after the end date of the Accounting Period
+    (gsd:ReportingPeriodEndDate with default TypeOfReportingPeriodDimension).
+    """
+    return errorOnDateFactComparison(
+        val.modelXbrl,
+        fact1Qn=pluginData.reportingPeriodEndDateQn,
+        fact2Qn=pluginData.dateOfGeneralMeetingQn,
+        dimensionQn=pluginData.typeOfReportingPeriodDimensionQn,
+        code="DBA.FR5",
+        message=_("Date of the general meeting='%(fact2)s' "
+                  "must be after the end date of the accounting period='%(fact1)s'"),
+        assertion=lambda endDate, meetingDate: endDate < meetingDate,
+    )
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+    disclosureSystems=ARL_DISCLOSURE_SYSTEMS,
+)
 def rule_fr7(
         pluginData: PluginValidationDataExtension,
         val: ValidateXbrl,
