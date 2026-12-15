@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testcases name="DBA_2022">
     <testcase uri='fr/fr1-testcase.xml' />
+    <testcase uri='fr/fr5-testcase.xml' />
     <testcase uri='fr/fr7-testcase.xml' />
     <testcase uri='fr/fr20-testcase.xml' />
     <testcase uri='fr/fr24-testcase.xml' />
