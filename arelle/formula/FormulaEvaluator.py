@@ -1443,7 +1443,7 @@ def produceOutputFact(xpCtx: XPathContext.XPathContext, formula: ModelFormula, r
                     v = xsString(xpCtx, None, x)
             newFact = outputXbrlInstance.createFact(  # type: ignore[assignment]
                 conceptQname,
-                attributes=attrs,  # type: ignore[arg-type]
+                attributes=attrs,
                 text=v,
                 parent=outputLocation,
                 afterSibling=xpCtx.outputLastFact.get(outputInstanceQname),

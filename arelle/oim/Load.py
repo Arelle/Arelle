@@ -2460,7 +2460,7 @@ def _loadFromOIM(
                                                 entityAsQn.namespaceURI,  # type: ignore[arg-type,union-attr]
                                                 entityAsQn.localName,  # type: ignore[union-attr]
                                                 _periodType,
-                                                startDateTime,  # type: ignore[arg-type]
+                                                startDateTime,
                                                 endDateTime,  # type: ignore[arg-type]
                                                 None,  # no dimensional validity checking (like formula does)
                                                 qnameDims, [], [],  # type: ignore[arg-type]

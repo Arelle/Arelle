@@ -407,7 +407,6 @@ module = [
     'arelle.plugin.saveLoadableExcel',
     'arelle.plugin.saveLoadableOIM',
     'arelle.plugin.saveSKOS',
-    'arelle.plugin.saveSampleInstance',
     'arelle.plugin.security.cryptAES_CBC',
     'arelle.plugin.security.cryptAES_EAX',
     'arelle.plugin.streamingExtensions',
@@ -445,6 +444,7 @@ ignore_errors = true
 # the py.typed marker here
 [[tool.mypy.overrides]]
 module = [
+    'exrex',
     'google.appengine.api.*',
     'gtk',
     'isodate.*',

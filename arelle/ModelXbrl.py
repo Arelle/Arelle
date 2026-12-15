@@ -12,7 +12,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING, Any, TypeVar, Union, cast, Optional
 
 import regex as re
-from collections.abc import Iterable, Iterator, Set
+from collections.abc import Iterable, Iterator, Sequence, Set
 
 import arelle
 from arelle import FileSource, ModelRelationshipSet, XmlUtil, ModelValue, XbrlConst, XmlValidate
@@ -666,8 +666,8 @@ class ModelXbrl:
         return None
 
     def createContext(
-            self, entityIdentScheme: str, entityIdentValue: str, periodType: str, periodStart: datetime | date, periodEndInstant: datetime | date, priItem: QName | None,
-            dims: dict[int | QName, QName | DimValuePrototype], segOCCs: ModelObject, scenOCCs: ModelObject, afterSibling: ModelObject | str | None = None, beforeSibling: ModelObject | None = None, id: str | None = None
+            self, entityIdentScheme: str, entityIdentValue: str, periodType: str, periodStart: datetime | date | None, periodEndInstant: datetime | date, priItem: QName | None,
+            dims: dict[int | QName, QName | DimValuePrototype], segOCCs: ModelObject | None, scenOCCs: ModelObject | None, afterSibling: ModelObject | str | None = None, beforeSibling: ModelObject | None = None, id: str | None = None
     ) -> ModelObject:
         """Creates a new ModelContext and validates (integrates into modelDocument object model).
 
@@ -994,7 +994,7 @@ class ModelXbrl:
         return None
 
     def createFact(
-            self, conceptQname: QName, attributes: tuple[str, str] | tuple[tuple[str, str]] | None = None, text: str | None = None, parent: ModelObject | None = None, afterSibling: ModelObject | None = None,
+            self, conceptQname: QName, attributes: Sequence[tuple[str | QName, str]] | dict[str | QName, str] | tuple[str, str] | None = None, text: str | None = None, parent: ModelObject | None = None, afterSibling: ModelObject | None = None,
             beforeSibling:ModelObject | None = None, validate: bool = True
     ) -> ModelFact | ModelObject:
         """Creates new fact, as in formula output instance creation, and validates into object model
