@@ -21,7 +21,6 @@ import io
 import os
 import time
 from decimal import Decimal, InvalidOperation
-from optparse import Values
 from typing import TYPE_CHECKING, Any, Literal, TypeAlias
 
 import regex as re
@@ -45,6 +44,7 @@ if TYPE_CHECKING:
     from arelle.Cntlr import Cntlr
     from arelle.ModelObject import ModelObject
     from arelle.ModelXbrl import ModelXbrl
+    from arelle.RuntimeOptions import RuntimeOptions
 
     iterparseType: TypeAlias = etree.iterparse[tuple[Literal["start", "end", "comment", "pi"], etree._Element]]
 
@@ -575,7 +575,7 @@ def dropObject(modelXbrl: ModelXbrl, mdlObj: ModelObject) -> None:
     mdlObj.clear()
 
 
-def streamingExtensionsSetup(cntlr: Cntlr, options: Values, *args: Any, **kwargs: Any) -> None:
+def streamingExtensionsSetup(cntlr: Cntlr, options: RuntimeOptions, *args: Any, **kwargs: Any) -> None:
     global _streamingExtensionsValidate
     # streaming only checked in CmdLine/web server mode if requested
     # _streamingExtensionsCheck = getattr(options, 'check_streaming', False)

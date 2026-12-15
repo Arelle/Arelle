@@ -152,7 +152,7 @@ class RuntimeOptions:
     username: Optional[str] = None
     utrUrl: Optional[str] = None
     utrValidate: Optional[bool] = None
-    validate: Optional[bool] = None
+    validate: bool = False
     validateDuplicateFacts: Optional[str] = None
     validateXmlOim: bool = False
     validateTableConstraintsSkipLoading: bool = False
