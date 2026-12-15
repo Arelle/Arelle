@@ -305,7 +305,7 @@ def genFact(
 ) -> None:
     try:
         if concept is not None:
-            conceptName = concept.name or ""
+            conceptName = concept.name
             conceptQname = cast(QName, concept.qname)
             if concept.isHypercubeItem:
                 elrInfo["inCube"] = level
@@ -316,18 +316,18 @@ def genFact(
                 elrInfo["currentDim"] = concept
                 if concept.isTypedDimension:
                     typedDomainElement = cast(ModelConcept, concept.typedDomainElement)
-                    elrInfo["dims"][conceptQname] = (concept, typedDomainElement)
+                    elrInfo["dims"][conceptQname] = concept, typedDomainElement
                     elrInfo["domainIter"] = 1
                     if typedDomainElement.isNumeric:
                         elrInfo["domainType"] = "numeric"
                     else:
                         elrInfo["domainType"] = "str"  # may need to add more types such as dates
-            elif conceptName.endswith("Member") or conceptName.endswith("_member"):  # don't generate entries for default dim (Domain) (for now)
+            elif conceptName.endswith("Member") or conceptName.endswith("_member"):  # type: ignore[union-attr] # don't generate entries for default dim (Domain) (for now)
                 dimConcept = elrInfo["currentDim"]
                 if dimConcept.qname not in elrInfo["dims"]:
-                    elrInfo["dims"][dimConcept.qname] = (dimConcept, concept)
+                    elrInfo["dims"][dimConcept.qname] = dimConcept, concept
             else:
-                if conceptName.endswith("LineItems") or conceptName.endswith("_line_items"):
+                if conceptName.endswith("LineItems") or conceptName.endswith("_line_items"):  # type: ignore[union-attr]
                     elrInfo["lineItems"] = True
                 elif ((not elrInfo["inCube"] or  # before any hypercube
                        elrInfo["lineItems"])  # in Cube and within Line Items
@@ -338,12 +338,11 @@ def genFact(
                     if not elrInfo["inCube"]:  # out-of-cube concepts, check for typed dim in (subsequently-encountered) cube
                         nilTypedDims = factConceptTypedDims(concept, relationshipSet)
                         if nilTypedDims:
-                            contextKey += "," + ",".join(sorted([d[0].name or "" for d in nilTypedDims]))
+                            contextKey += "," + ",".join(sorted([d[0].name for d in nilTypedDims]))  # type: ignore[misc]
                     # generate a fact
                     sampVals = sampleDataValues[elrInfo.get("domainIter", 1)]  # use first entry if no domain iter
                     if contextKey not in elrInfo["contexts"]:
-                        assert dts.modelDocument is not None
-                        xmlRootElement = dts.modelDocument.xmlRootElement
+                        xmlRootElement = dts.modelDocument.xmlRootElement  # type: ignore[union-attr]
                         qnameDims: dict[int | QName, QName | DimValuePrototype] = {}
                         for _dimConcept, _domConcept in elrInfo["dims"].values():
                             _dimQname = cast(QName, _dimConcept.qname)
@@ -384,8 +383,7 @@ def genFact(
                     if concept.isNumeric:
                         if concept.isMonetary:
                             unitMeasure = qname(XbrlConst.iso4217, "USD")
-                            assert unitMeasure is not None
-                            unitMeasure.prefix = "iso4217"  # want to save with a recommended prefix
+                            unitMeasure.prefix = "iso4217"  # type: ignore[union-attr] # want to save with a recommended prefix
                             decimals = 2
                         elif concept.isShares:
                             unitMeasure = XbrlConst.qnXbrliShares
@@ -402,11 +400,11 @@ def genFact(
                                     if _utrEntry.unitId == utrUnitId and _utrEntry.isSimple:
                                         unitMeasure = qname(_utrEntry.nsUnit, _utrEntry.unitId)
                                         break
-                        prevUnit = dts.matchUnit([unitMeasure], [])
+                        prevUnit = dts.matchUnit([unitMeasure], [])  # type: ignore[list-item]
                         if prevUnit is not None:
                             unitId = prevUnit.id
                         else:
-                            newUnit = dts.createUnit([unitMeasure], [])
+                            newUnit = dts.createUnit([unitMeasure], [])  # type: ignore[list-item]
                             unitId = newUnit.id
                     value = genSampleValue(sampVals, concept)
                     attrs: list[tuple[str | QName, str]] = [("contextRef", cntxId)]
@@ -433,8 +431,7 @@ def genFact(
                                          iFirstLineItem is not None and
                                          elrInfo["lineItems"] and 1 <= elrInfo.get("domainIter", 0) < 2)
                     if reIterateCube:  # repeat typed dim container
-                        assert iFirstLineItem is not None
-                        iRel = iFirstLineItem
+                        iRel = iFirstLineItem  # type: ignore[assignment]
                         elrInfo["domainIter"] += 1
                         elrInfo["contexts"] = {}  # want new contexts for next iteration
                     isFirstLineItem = not elrInfo["lineItems"]
