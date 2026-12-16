@@ -457,16 +457,18 @@ def evaluateVariableBindings(
                 overriddenVarBinding = xpCtx.varBindings.get(resultQname)
                 xpCtx.inScopeVars[resultQname] = result
                 xpCtx.varBindings[resultQname] = vb
-                evaluate(xpCtx, dependentVarSet, True, uncoveredAspectFacts)
-                if hadInScopeVar:
-                    xpCtx.inScopeVars[resultQname] = overriddenInScopeVar
-                else:
-                    xpCtx.inScopeVars.pop(resultQname, None)
-                if overriddenVarBinding is not None:
-                    xpCtx.varBindings[resultQname] = overriddenVarBinding
-                else:
-                    xpCtx.varBindings.pop(resultQname, None)
-                vb.close()  # dereference
+                try:
+                    evaluate(xpCtx, dependentVarSet, True, uncoveredAspectFacts)
+                finally:
+                    if hadInScopeVar:
+                        xpCtx.inScopeVars[resultQname] = overriddenInScopeVar
+                    else:
+                        xpCtx.inScopeVars.pop(resultQname, None)
+                    if overriddenVarBinding is not None:
+                        xpCtx.varBindings[resultQname] = overriddenVarBinding
+                    else:
+                        xpCtx.varBindings.pop(resultQname, None)
+                    vb.close()  # dereference
             except XPathContext.XPathException as err:
                 xpCtx.modelXbrl.error(
                     err.code,

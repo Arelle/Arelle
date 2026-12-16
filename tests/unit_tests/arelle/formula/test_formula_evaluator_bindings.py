@@ -135,6 +135,20 @@ def test_variable_scope_handles_already_removed_bindings(variable_scope: tuple[M
     assert xpCtx.varBindings == {}
 
 
+def test_variable_scope_restores_bindings_after_exception(variable_scope: tuple[Mock, Mock, Mock]) -> None:
+    xpCtx, formula, evaluate = variable_scope
+    priorBinding = Mock(isFactVar=False, isFallback=False)
+    xpCtx.inScopeVars[VAR_QNAME] = "parameter"
+    xpCtx.varBindings[VAR_QNAME] = priorBinding
+    evaluate.side_effect = XPathContext.XPathException(None, "err:XPTY0004", "error")
+
+    FormulaEvaluator.evaluateVariableBindings(xpCtx, formula, {})
+
+    evaluate.assert_called_once()
+    assert xpCtx.inScopeVars == {VAR_QNAME: "parameter"}
+    assert xpCtx.varBindings == {VAR_QNAME: priorBinding}
+
+
 def _bind_fact_variable(facts: set[object], *, hasIndependentVariable: bool = False) -> SimpleNamespace:
     variable = Mock(spec=ModelFactVariable, hasNoVariableDependencies=True, fallbackValueProg=[0], nils="false")
     dependent = Mock(spec=ModelFactVariable)
