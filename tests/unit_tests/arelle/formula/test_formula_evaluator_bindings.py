@@ -25,16 +25,32 @@ class _VariableBinding:
         pass
 
 
-def test_bind_variables_restores_bindings_after_exception(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "priorVars, removeBindings",
+    [
+        pytest.param({}, False, id="unbound"),
+        pytest.param({VAR_QNAME: None}, False, id="empty-sequence"),
+        pytest.param({VAR_QNAME: "parameter"}, False, id="parameter"),
+        pytest.param({}, True, id="already-removed"),
+    ],
+)
+def test_bind_variables_restores_bindings_after_exception(
+    monkeypatch: pytest.MonkeyPatch,
+    priorVars: dict[Any, Any],
+    removeBindings: bool,
+) -> None:
     def raisingEvaluateVar(*args: Any) -> None:
+        if removeBindings:
+            del xpCtx.inScopeVars[VAR_QNAME]
+            del xpCtx.varBindings[VAR_QNAME]
         raise XPathContext.XPathException(None, "err:XPTY0004", "error")
 
     monkeypatch.setattr(FormulaEvaluator, "VariableBinding", _VariableBinding)
     monkeypatch.setattr(FormulaEvaluator, "evaluateVar", raisingEvaluateVar)
-    priorBinding = object()
+    priorBindings = {VAR_QNAME: object()} if VAR_QNAME in priorVars else {}
     xpCtx = SimpleNamespace(
-        inScopeVars={VAR_QNAME: "parameter"},
-        varBindings={VAR_QNAME: priorBinding},
+        inScopeVars=priorVars.copy(),
+        varBindings=priorBindings.copy(),
         formulaOptions=SimpleNamespace(traceVariableFiltersResult=False),
         isRunTimeExceeded=False,
         isVariableSetRunTimeExceeded=False,
@@ -44,8 +60,8 @@ def test_bind_variables_restores_bindings_after_exception(monkeypatch: pytest.Mo
     with pytest.raises(XPathContext.XPathException):
         FormulaEvaluator.bindVariables(xpCtx, varSet, 0, {}, {})  # type: ignore[arg-type]
 
-    assert xpCtx.inScopeVars == {VAR_QNAME: "parameter"}
-    assert xpCtx.varBindings == {VAR_QNAME: priorBinding}
+    assert xpCtx.inScopeVars == priorVars
+    assert xpCtx.varBindings == priorBindings
 
 
 def _bind_fact_variable(facts: set[object], *, hasIndependentVariable: bool = False) -> SimpleNamespace:

@@ -538,7 +538,8 @@ def bindVariables(
     xpCtx.varBindings[varQname] = vb
     try:
         for evaluationResult in vb.evaluationResults:
-            overriddenInScopeVar = xpCtx.inScopeVars.get(varQname)
+            hadInScopeVar = varQname in xpCtx.inScopeVars
+            overriddenInScopeVar: Any = xpCtx.inScopeVars.get(varQname)
             xpCtx.inScopeVars[varQname] = evaluationResult
             evaluationContributedUncoveredAspects: dict[AspectKey, ModelFact | str | None] = {}
             # restore bindings in finally so an exception (e.g. an XPath error) doesn't leave stale values in scope
@@ -565,16 +566,17 @@ def bindVariables(
                     raise XPathContext.VariableSetRunTimeExceededException()
                 evaluateVar(xpCtx, varSet, varIndex + 1, cachedFilteredFacts, uncoveredAspectFacts)
             finally:
-                xpCtx.inScopeVars.pop(varQname)
-                if overriddenInScopeVar is not None:  # restore overridden value if there was one
+                if hadInScopeVar:
                     xpCtx.inScopeVars[varQname] = overriddenInScopeVar
+                else:
+                    xpCtx.inScopeVars.pop(varQname, None)
                 for aspect, priorFact in evaluationContributedUncoveredAspects.items():
                     if priorFact == "none":
                         del uncoveredAspectFacts[aspect]
                     else:
                         uncoveredAspectFacts[aspect] = cast("ModelFact | None", priorFact)
     finally:
-        xpCtx.varBindings.pop(varQname)
+        xpCtx.varBindings.pop(varQname, None)
         vb.close()  # dereference
         if overriddenVarBinding is not None:
             xpCtx.varBindings[varQname] = overriddenVarBinding
