@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from arelle.ModelFormulaObject import ModelFactVariable
+from arelle.ModelFormulaObject import FormulaOptions, ModelFactVariable, ModelFormula
 from arelle.formula import FormulaEvaluator, XPathContext
 from arelle.ModelValue import qname
 
@@ -62,6 +62,77 @@ def test_bind_variables_restores_bindings_after_exception(
 
     assert xpCtx.inScopeVars == priorVars
     assert xpCtx.varBindings == priorBindings
+
+
+@pytest.fixture
+def variable_scope(monkeypatch: pytest.MonkeyPatch) -> tuple[Mock, Mock, Mock]:
+    formula = Mock(
+        spec=ModelFormula,
+        evaluationNumber=0,
+        preconditions=[],
+        valueProg=[],
+        outputInstanceQname=None,
+        hasConsistencyAssertion=False,
+    )
+    dependent = SimpleNamespace(fromInstanceQnames=None)
+    relationship = SimpleNamespace(variableQname=VAR_QNAME, toModelObject=dependent)
+    xpCtx = Mock(
+        inScopeVars={},
+        varBindings={},
+        evaluations=[],
+        evaluationHashDicts={},
+        formulaOptions=FormulaOptions(),
+        isRunTimeExceeded=False,
+    )
+    xpCtx.evaluate.return_value = [123]
+    xpCtx.modelXbrl.relationshipSet.return_value.fromModelObject.return_value = [relationship]
+    evaluate = Mock()
+    monkeypatch.setattr(FormulaEvaluator, "evaluate", evaluate)
+    return xpCtx, formula, evaluate
+
+
+@pytest.mark.parametrize(
+    "priorVars",
+    [
+        pytest.param({}, id="unbound"),
+        pytest.param({VAR_QNAME: None}, id="empty-sequence"),
+        pytest.param({VAR_QNAME: "parameter"}, id="parameter"),
+    ],
+)
+def test_variable_scope_restores_bindings(
+    variable_scope: tuple[Mock, Mock, Mock],
+    priorVars: dict[Any, Any],
+) -> None:
+    xpCtx, formula, evaluate = variable_scope
+    priorBindings = {VAR_QNAME: Mock(isFactVar=False, isFallback=False)} if VAR_QNAME in priorVars else {}
+    xpCtx.inScopeVars = priorVars.copy()
+    xpCtx.varBindings = priorBindings.copy()
+
+    def evaluateDependent(*args: Any) -> None:
+        assert xpCtx.inScopeVars[VAR_QNAME] == [123]
+        assert xpCtx.varBindings[VAR_QNAME].yieldedEvaluation == [123]
+
+    evaluate.side_effect = evaluateDependent
+    FormulaEvaluator.evaluateVariableBindings(xpCtx, formula, {})
+
+    evaluate.assert_called_once()
+    assert xpCtx.inScopeVars == priorVars
+    assert xpCtx.varBindings == priorBindings
+
+
+def test_variable_scope_handles_already_removed_bindings(variable_scope: tuple[Mock, Mock, Mock]) -> None:
+    xpCtx, formula, evaluate = variable_scope
+
+    def removeBindings(*args: Any) -> None:
+        del xpCtx.inScopeVars[VAR_QNAME]
+        del xpCtx.varBindings[VAR_QNAME]
+
+    evaluate.side_effect = removeBindings
+    FormulaEvaluator.evaluateVariableBindings(xpCtx, formula, {})
+
+    evaluate.assert_called_once()
+    assert xpCtx.inScopeVars == {}
+    assert xpCtx.varBindings == {}
 
 
 def _bind_fact_variable(facts: set[object], *, hasIndependentVariable: bool = False) -> SimpleNamespace:
