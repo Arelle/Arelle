@@ -93,7 +93,7 @@ def xbrlDBmenuEntender(cntlr: CntlrWinMain, menu: Menu, *args: Any, **kwargs: An
         if not dbConnection:  # action cancelled
             return
 
-        def backgroundStoreIntoDB() -> bool | ModelDocument | None:
+        def backgroundStoreIntoDB() -> None:
             timeout: str | int | None
             dbType: str | None
             insertIntoDB: Callable[..., bool | ModelDocument | None]
@@ -130,7 +130,7 @@ def xbrlDBmenuEntender(cntlr: CntlrWinMain, menu: Menu, *args: Any, **kwargs: An
                                        .format(host, port))
                         cntlr.config["xbrlDBconnection"] = host, port, user, password, db, timeout, ""  # forget type
                         cntlr.saveConfig()
-                        return None
+                        return
                     cntlr.addToLog(_("Database type {} identified.").format(dbType))
                 cntlr.config["xbrlDBconnection"] = host, port, user, password, db, timeout, dbType
                 cntlr.saveConfig()
@@ -151,8 +151,6 @@ def xbrlDBmenuEntender(cntlr: CntlrWinMain, menu: Menu, *args: Any, **kwargs: An
                      "traceback": traceback.format_exc()})
                 cntlr.config["xbrlDBconnection"] = host, port, user, password, db, timeout, ""  # forget type
                 cntlr.saveConfig()
-
-            return None
 
         import threading
         thread = threading.Thread(target=backgroundStoreIntoDB)
