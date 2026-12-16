@@ -44,18 +44,20 @@ def _filter(otherValue: Any, facts: set[Any], cmplmt: bool) -> set[Any]:
 
 
 class TestInstantDurationFilter:
-    def test_matches_end_of_duration_fact(self) -> None:
+    @pytest.mark.parametrize(
+        "otherValue",
+        [
+            pytest.param(_fact(False, end=END), id="fact"),
+            pytest.param([_fact(False, end=END)], id="list"),
+            pytest.param((_fact(False, end=END),), id="tuple"),
+            pytest.param([[_fact(False, end=END)]], id="fallback-result-stack"),
+        ],
+    )
+    def test_matches_end_of_duration_fact(self, otherValue: Any) -> None:
         matching = _fact(True, instant=END)
         other = _fact(True, instant=datetime(2025, 10, 1))
-        durationFact = _fact(False, start=datetime(2025, 10, 1), end=END)
-        assert _filter(durationFact, {matching, other}, cmplmt=False) == {matching}
-        assert _filter(durationFact, {matching, other}, cmplmt=True) == {other}
-
-    def test_fallback_selecting_duration_fact_is_flattened(self) -> None:
-        matching = _fact(True, instant=END)
-        durationFact = _fact(False, start=datetime(2025, 10, 1), end=END)
-        # a fallback binding holds the whole XPath result stack
-        assert _filter([[durationFact]], {matching}, cmplmt=False) == {matching}
+        assert _filter(otherValue, {matching, other}, cmplmt=False) == {matching}
+        assert _filter(otherValue, {matching, other}, cmplmt=True) == {other}
 
     @pytest.mark.parametrize(
         "otherValue",
