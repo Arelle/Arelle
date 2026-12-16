@@ -326,7 +326,6 @@ def parseArgs(args: list[str]) -> tuple[RuntimeOptions, dict[str, Any]]:
         "-v",
         "--validate",
         action="store_true",
-        default=False,
         dest="validate",
         help=_(
             "Validate the file according to the entry "

@@ -579,7 +579,7 @@ def streamingExtensionsSetup(cntlr: Cntlr, options: RuntimeOptions, *args: Any, 
     global _streamingExtensionsValidate
     # streaming only checked in CmdLine/web server mode if requested
     # _streamingExtensionsCheck = getattr(options, 'check_streaming', False)
-    _streamingExtensionsValidate = options.validate
+    _streamingExtensionsValidate = options.validate  # type: ignore[assignment]
 
 
 def streamingExtensionsIsValidated(modelXbrl: ModelXbrl, *args: Any, **kwargs: Any) -> bool:
