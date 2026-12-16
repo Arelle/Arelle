@@ -688,6 +688,10 @@ def bindFactVariable(
                     ):
                         considerFallback = False
 
+    # If every other fact variable depends on this one, a matching fact makes the fallback redundant.
+    if considerFallback and facts and not hasFactVariableIndependentOf(varSet, varQname):
+        considerFallback = False
+
     vb.facts = facts
     if xpCtx.formulaOptions.traceVariableFiltersResult:
         xpCtx.modelXbrl.info(
@@ -707,6 +711,16 @@ def bindFactVariable(
                 variable=varQname,
                 result=str(vb.values),
             )
+
+
+def hasFactVariableIndependentOf(varSet: ModelVariableSet, varQname: QName) -> bool:
+    for rel in varSet.orderedVariableRelationships:
+        if rel.variableQname == varQname:
+            continue
+        other = rel.toModelObject
+        if isinstance(other, ModelFactVariable) and varQname not in other.variableRefs():
+            return True
+    return False
 
 
 def filterFacts(
