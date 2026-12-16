@@ -10,6 +10,7 @@ from collections import (
 )
 from collections.abc import Iterable
 from datetime import date
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, cast
 
 import regex
@@ -39,6 +40,7 @@ from arelle.XmlValidateConst import VALID
 
 from ..Constants import (
     ALLOWABLE_LANGUAGES,
+    ALLOWED_REPORT_PACKAGE_FILE_EXTENSIONS,
     DEFAULT_MEMBER_ROLE_URI,
     DISALLOWED_IXT_NAMESPACES,
     EFFECTIVE_KVK_GAAP_IFRS_ENTRYPOINT_FILES,
@@ -62,6 +64,8 @@ from ..DisclosureSystems import (
     NL_INLINE_GAAP_OTHER_DISCLOSURE_SYSTEMS,
     NL_INLINE_MULTI_TARGET_DISCLOSURE_SYSTEMS,
     NL_INLINE_OTHER_DISCLOSURE_SYSTEMS,
+    DISCLOSURE_SYSTEM_NL_INLINE_2026,
+    DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER,
 )
 from ..PluginValidationDataExtension import PluginValidationDataExtension
 
@@ -1086,6 +1090,39 @@ def rule_nl_kvk_3_6_3_7(
             modelObject=sorted(units, key=lambda u: u.id or "unknown"),
             msg=_("The separate document that includes mandatory facts includes facts with reported units."
                   " This file should not include facts with reported units."))
+
+
+@validation(
+    hook=ValidationHook.XBRL_FINALLY,
+    disclosureSystems=[DISCLOSURE_SYSTEM_NL_INLINE_2026, DISCLOSURE_SYSTEM_NL_INLINE_2026_GAAP_OTHER],
+)
+def rule_nl_kvk_3_6_4_1(
+        pluginData: PluginValidationDataExtension,
+        val: ValidateXbrl,
+        *args: Any,
+        **kwargs: Any,
+) -> Iterable[Validation]:
+    """
+    NL-KVK.3.6.4.1: Report packages MUST NOT contain files with extensions other than:
+    XML, XSD, HTM, HTML, XHTML, SVG, JPG, JPEG, PNG, GIF, CSS and JSON.
+    """
+    fileSource = val.modelXbrl.fileSource
+    if not fileSource.isArchive:
+        return
+    disallowedFiles = sorted(
+        fileName
+        for fileName in fileSource.dir or ()
+        if not fileName.endswith(("/", "\\"))  # skip directory entries
+        and PurePosixPath(fileName.replace("\\", "/")).suffix.lower() not in ALLOWED_REPORT_PACKAGE_FILE_EXTENSIONS
+    )
+    if disallowedFiles:
+        yield Validation.error(
+            codes="NL.NL-KVK.3.6.4.1.reportPackageContainsNotAllowedFileTypes",
+            disallowedFiles=", ".join(disallowedFiles),
+            modelObject=val.modelXbrl,
+            msg=_("Report package includes an unallowed file type. "
+                  "Allowed file extensions are: XML, XSD, HTM, HTML, XHTML, SVG, JPG, JPEG, PNG, GIF, CSS and JSON. "
+                  "Unallowed files: %(disallowedFiles)s"))
 
 
 @validation(

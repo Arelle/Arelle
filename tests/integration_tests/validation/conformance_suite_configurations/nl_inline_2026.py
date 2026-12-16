@@ -68,6 +68,11 @@ config = ConformanceSuiteConfig(
             # This is the expected error, but we return two of them, slightly different.
             "imageFormatNotSupported": 1,
         },
+        "G3-5-1_5/index.xml:TC3_invalid": {
+            # Not the expected error, but also raised: the report package contains
+            # reports/jaarrapportage/image.tiff, and TIFF is not an allowed file extension (NL-KVK.3.6.4.1).
+            "reportPackageContainsNotAllowedFileTypes": 1,
+        },
         "G3-5-2_3/index.xml:TC2_invalid": {
             "missingLabelForRoleInReportLanguage": 1,
         },
@@ -268,7 +273,6 @@ config = ConformanceSuiteConfig(
         "RTS_Art_6_a/index.xml:TC3_invalid",  # Expects noInlineXbrlTags, but the report contains tagged facts.
 
         # Not Implemented
-        "G3-6-4_1/index.xml:TC2_invalid",
         "G4-2-2_2/index.xml:TC2_invalid",
         "G4-4-9_1/index.xml:TC2_invalid",
         "G4-4-9_2/index.xml:TC2_invalid",
