@@ -31,6 +31,7 @@ from .XbrlSemanticRdfDB import insertIntoDB as insertIntoRdfDB, isDBPort as isRd
 from .XbrlSemanticJsonDB import insertIntoDB as insertIntoJsonDB, isDBPort as isJsonPort
 from .XbrlDpmSqlDB import insertIntoDB as insertIntoDpmDB, isDBPort as isDpmPort
 
+
 if TYPE_CHECKING:
     from arelle.Cntlr import Cntlr
     from arelle.CntlrCmdLine import CntlrCmdLine
@@ -40,7 +41,7 @@ if TYPE_CHECKING:
     from arelle.ModelRssItem import ModelRssItem
     from arelle.ModelXbrl import ModelXbrl
     from arelle.RuntimeOptions import RuntimeOptions
-    from arelle.ValidateXbrl import ValidateXbrl
+    from arelle.Validate import Validate
 
 _: TypeGetText
 
@@ -281,13 +282,13 @@ def xbrlDBCommandLineXbrlRun(
         storeIntoDB(dbConnection, modelXbrl, entrypoint=entrypoint)
 
 
-def xbrlDBvalidateRssItem(val: ValidateXbrl, modelXbrl: ModelXbrl, rssItem: ModelRssItem, *args: Any, **kwargs: Any) -> None:
+def xbrlDBvalidateRssItem(val: Validate, modelXbrl: ModelXbrl, rssItem: ModelRssItem, *args: Any, **kwargs: Any) -> None:
     xbrlDBconnection = getattr(val.modelXbrl, "xbrlDBconnection", None)
     if xbrlDBconnection is not None:
         storeIntoDB(xbrlDBconnection, modelXbrl, rssItem)
 
 
-def xbrlDBtestcaseVariationXbrlLoaded(val: ValidateXbrl, modelXbrl: ModelXbrl, *args: Any, **kwargs: Any) -> bool | ModelDocument | None:
+def xbrlDBtestcaseVariationXbrlLoaded(val: Validate, modelXbrl: ModelXbrl, *args: Any, **kwargs: Any) -> bool | ModelDocument | None:
     if _storeIntoDBoptions:
         return storeIntoDB(_storeIntoDBoptions.split(","), modelXbrl)
     return None
