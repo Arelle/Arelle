@@ -18,7 +18,7 @@ from arelle.utils.validate.DetectScriptsInXhtml import containsScriptMarkers
 from arelle.utils.validate.Validation import Validation
 from arelle.XbrlConst import xhtml, xml
 from arelle.XmlValidateConst import VALID
-from . import lookup_namespaced_facts, errorOnForbiddenImage
+from . import errorOnForbiddenImage, getFactPairsBySameContextId, lookup_namespaced_facts
 from ..PluginValidationDataExtension import PluginValidationDataExtension
 from ..ValidationPluginExtension import NAMESPACE_GSD
 from ..DisclosureSystems import (ARL_MULTI_TARGET_DISCLOSURE_SYSTEMS, STAND_ALONE_DISCLOSURE_SYSTEMS,
@@ -115,7 +115,7 @@ def rule_tr03(
 
 @validation(
     hook=ValidationHook.XBRL_FINALLY,
-    disclosureSystems=STAND_ALONE_DISCLOSURE_SYSTEMS,
+    disclosureSystems=ARL_DISCLOSURE_SYSTEMS,
 )
 def rule_tr05(
         pluginData: PluginValidationDataExtension,
@@ -125,30 +125,30 @@ def rule_tr05(
 ) -> Iterable[Validation]:
     """
     DBA.TR05: gsd:ReportingPeriodStartDate must specify the same date as period startDate in the context of
-    gsd:IdentificationNumberCvrOfReportingEntity
+    gsd:IdentificationNumberCvrOfReportingEntity. Facts are matched by context ID; contexts may have any dimensions.
     """
-    cvr_facts = val.modelXbrl.factsByQname.get(pluginData.identificationNumberCvrOfReportingEntityQn, set())
-    start_date_facts = val.modelXbrl.factsByQname.get(pluginData.reportingPeriodStartDateQn, set())
-    filtered_start_date_facts = {f for f in start_date_facts if not f.context.scenDimValues}  # type: ignore[union-attr]
-    if len(cvr_facts) > 0 and len(filtered_start_date_facts) > 0:
-        cvr_fact = next(iter(cvr_facts))
-        if cvr_fact.context.startDatetime is not None:  # type: ignore[union-attr]
-            start_date_fact = next(iter(filtered_start_date_facts))
-            if start_date_fact.xValid >= VALID and start_date_fact.xValue != cvr_fact.context.startDatetime:  # type: ignore[union-attr]
-                yield Validation.error(
-                    codes="DBA.TR05",
-                    msg=_("ReportingPeriodStartDate must specify the same date({}) as period startDate({}) in the context "
-                          "of IdentificationNumberCvrOfReportingEntity").format(
-                        start_date_fact.xValue,
-                        cvr_fact.context.startDatetime.date()  # type: ignore[union-attr]
-                    ),
-                    modelObject=[start_date_fact, cvr_fact]
-                )
+    for cvr_fact, start_date_fact in getFactPairsBySameContextId(
+            val.modelXbrl,
+            pluginData.identificationNumberCvrOfReportingEntityQn,
+            pluginData.reportingPeriodStartDateQn,
+    ):
+        if cvr_fact.context is None or not cvr_fact.context.isStartEndPeriod or cvr_fact.context.startDatetime is None:
+            continue
+        if start_date_fact.xValid >= VALID and start_date_fact.xValue != cvr_fact.context.startDatetime:
+            yield Validation.error(
+                codes="DBA.TR05",
+                msg=_("ReportingPeriodStartDate must specify the same date({}) as period startDate({}) in the context "
+                      "of IdentificationNumberCvrOfReportingEntity").format(
+                    start_date_fact.xValue,
+                    cvr_fact.context.startDatetime.date()
+                ),
+                modelObject=[start_date_fact, cvr_fact]
+            )
 
 
 @validation(
     hook=ValidationHook.XBRL_FINALLY,
-    disclosureSystems=STAND_ALONE_DISCLOSURE_SYSTEMS,
+    disclosureSystems=ARL_DISCLOSURE_SYSTEMS,
 )
 def rule_tr06(
         pluginData: PluginValidationDataExtension,
@@ -158,23 +158,24 @@ def rule_tr06(
 ) -> Iterable[Validation]:
     """
     DBA.TR06: gsd:ReportingPeriodEndDate must specify the same date as period endDate in the context of
-    gsd:IdentificationNumberCvrOfReportingEntity
+    gsd:IdentificationNumberCvrOfReportingEntity. Facts are matched by context ID; contexts may have any dimensions.
     """
-    cvr_facts = val.modelXbrl.factsByQname.get(pluginData.identificationNumberCvrOfReportingEntityQn, set())
-    end_date_facts = val.modelXbrl.factsByQname.get(pluginData.reportingPeriodEndDateQn, set())
-    filtered_end_date_fact = {f for f in end_date_facts if not f.context.scenDimValues}  # type: ignore[union-attr]
-    if len(cvr_facts) > 0 and len(filtered_end_date_fact) > 0:
-        cvr_fact = next(iter(cvr_facts))
-        end_date_fact = next(iter(filtered_end_date_fact))
+    for cvr_fact, end_date_fact in getFactPairsBySameContextId(
+            val.modelXbrl,
+            pluginData.identificationNumberCvrOfReportingEntityQn,
+            pluginData.reportingPeriodEndDateQn,
+    ):
+        if cvr_fact.context is None or not cvr_fact.context.isStartEndPeriod or cvr_fact.context.endDate is None:
+            continue
         if (end_date_fact.xValid >= VALID and
                 isinstance(end_date_fact.xValue, ModelValue.DateTime) and
-                end_date_fact.xValue.date() != cvr_fact.context.endDate):  # type: ignore[union-attr]
+                end_date_fact.xValue.date() != cvr_fact.context.endDate):
             yield Validation.error(
                 codes="DBA.TR06",
                 msg=_("ReportingPeriodEndDate must specify the same date({}) as period endDate({}) in the context of "
                       "IdentificationNumberCvrOfReportingEntity").format(
                     end_date_fact.xValue.date(),
-                    cvr_fact.context.endDate  # type: ignore[union-attr]
+                    cvr_fact.context.endDate
                 ),
                 modelObject=[end_date_fact, cvr_fact]
             )

@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <testcases name="DBA_MULTI_TARGET_2024">
+    <testcase uri='tr/tr05-testcase.xml' />
+    <testcase uri='tr/tr06-testcase.xml' />
     <testcase uri='tr/tr15-testcase.xml' />
     <testcase uri='tr/tr16-testcase.xml' />
     <testcase uri='tr/tr17-testcase.xml' />

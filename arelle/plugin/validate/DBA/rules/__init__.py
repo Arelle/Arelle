@@ -265,6 +265,30 @@ def getFactsGroupedByContextId(modelXbrl: ModelXbrl, *conceptQns: QName) -> dict
     return dict(sorted(groupedFacts.items()))
 
 
+def getFactPairsBySameContextId(
+        modelXbrl: ModelXbrl,
+        primaryQn: QName,
+        secondaryQn: QName,
+) -> list[tuple[ModelFact, ModelFact]]:
+    """
+    Pairs each fact of primaryQn with the fact of secondaryQn reported in the same context ID.
+    Contexts may have any dimensions. A primary fact with no secondary fact in its context is skipped.
+    :return: A list of (primary fact, secondary fact) tuples, ordered by primary fact document order.
+    """
+    secondaryFactsByContextId: dict[str, ModelFact] = {}
+    for secondaryFact in sorted(modelXbrl.factsByQname.get(secondaryQn, set()), key=lambda f: f.objectIndex):
+        if secondaryFact.contextID is not None:
+            secondaryFactsByContextId.setdefault(secondaryFact.contextID, secondaryFact)
+    pairs: list[tuple[ModelFact, ModelFact]] = []
+    for primaryFact in sorted(modelXbrl.factsByQname.get(primaryQn, set()), key=lambda f: f.objectIndex):
+        if primaryFact.contextID is None:
+            continue
+        matchingFact = secondaryFactsByContextId.get(primaryFact.contextID)
+        if matchingFact is not None:
+            pairs.append((primaryFact, matchingFact))
+    return pairs
+
+
 def groupFactsByContextHash(facts: set[ModelFact]) -> dict[ContextHashKey, list[ModelFact]]:
     """
     Groups facts by their context hash key.
