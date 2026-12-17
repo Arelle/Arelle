@@ -5,7 +5,7 @@
         xmlns="http://xbrl.org/2005/conformance"
         name="DBA.TR05"
         description="DBA.TR05: gsd:ReportingPeriodStartDate must specify the same date as period startDate in the
-        context of gsd:IdentificationNumberCvrOfReportingEntity."
+        context of gsd:IdentificationNumberCvrOfReportingEntity. Facts are matched by context ID."
         outpath=''
         owner="support@arelle.org"
         xsi:schemaLocation="http://xbrl.org/2005/conformance https://www.xbrl.org/2005/conformance.xsd">
@@ -18,6 +18,38 @@
         </data>
         <result>
             <error>DBA.TR05</error>
+        </result>
+    </variation>
+    <variation id="valid-dimensioned" name="Valid dimensioned context">
+        <description>
+            IdentificationNumberCvrOfReportingEntity and ReportingPeriodStartDate are in the same context with a cmn:ConsolidatedSoloDimension member, and the date matches that context's period.
+        </description>
+        <data>
+            <instance readMeFirst="true">tr05-tr06-valid-dimensioned.xhtml</instance>
+        </data>
+        <result expected="valid"/>
+    </variation>
+    <variation id="invalid-dimensioned" name="Invalid dimensioned context">
+        <description>
+            IdentificationNumberCvrOfReportingEntity and ReportingPeriodStartDate are in the same context with a cmn:ConsolidatedSoloDimension member, and the date does not match that context's period startDate. DBA.TR01 is also expected because the CVR context's period differs from the other gsd facts' period.
+        </description>
+        <data>
+            <instance readMeFirst="true">tr05-invalid-dimensioned.xhtml</instance>
+        </data>
+        <result>
+            <error>DBA.TR05</error>
+            <error>DBA.TR01</error>
+        </result>
+    </variation>
+    <variation id="different-contexts" name="Different contexts are not compared">
+        <description>
+            IdentificationNumberCvrOfReportingEntity is in a context with no ReportingPeriodStartDate fact, so no date is compared with its period. DBA.TR01 is expected because the CVR context's period differs from the other gsd facts' period.
+        </description>
+        <data>
+            <instance readMeFirst="true">tr05-tr06-different-contexts.xhtml</instance>
+        </data>
+        <result>
+            <error>DBA.TR01</error>
         </result>
     </variation>
 </testcase>
