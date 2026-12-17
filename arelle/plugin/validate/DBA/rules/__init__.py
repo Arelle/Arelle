@@ -283,9 +283,9 @@ def getFactPairsBySameContextId(
     for primaryFact in sorted(modelXbrl.factsByQname.get(primaryQn, set()), key=lambda f: f.objectIndex):
         if primaryFact.contextID is None:
             continue
-        secondaryFact = secondaryFactsByContextId.get(primaryFact.contextID)
-        if secondaryFact is not None:
-            pairs.append((primaryFact, secondaryFact))
+        matchingFact = secondaryFactsByContextId.get(primaryFact.contextID)
+        if matchingFact is not None:
+            pairs.append((primaryFact, matchingFact))
     return pairs
 
 
