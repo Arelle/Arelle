@@ -273,7 +273,6 @@ config = ConformanceSuiteConfig(
         "RTS_Art_6_a/index.xml:TC3_invalid",  # Expects noInlineXbrlTags, but the report contains tagged facts.
 
         # Not Implemented
-        "G4-2-2_2/index.xml:TC2_invalid",
         "G4-4-9_1/index.xml:TC2_invalid",
         "G4-4-9_2/index.xml:TC2_invalid",
         "G7-1-4_1/index.xml:TC2_invalid",
