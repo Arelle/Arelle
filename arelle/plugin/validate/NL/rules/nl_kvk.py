@@ -1119,9 +1119,10 @@ def rule_nl_kvk_3_6_4_1(
         yield Validation.error(
             codes="NL.NL-KVK.3.6.4.1.reportPackageContainsNotAllowedFileTypes",
             disallowedFiles=", ".join(disallowedFiles),
+            allowedExtensions=", ".join(ALLOWED_REPORT_PACKAGE_FILE_EXTENSIONS),
             modelObject=val.modelXbrl,
             msg=_("Report package includes an unallowed file type. "
-                  "Allowed file extensions are: XML, XSD, HTM, HTML, XHTML, SVG, JPG, JPEG, PNG, GIF, CSS and JSON. "
+                  "Allowed file extensions are: %(allowedExtensions)s. "
                   "Unallowed files: %(disallowedFiles)s"))
 
 
