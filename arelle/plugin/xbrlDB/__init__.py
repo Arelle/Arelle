@@ -398,9 +398,9 @@ class LogToDbHandler(logging.Handler):
             if isinstance(logRec.args, dict):
                 for n, v in logRec.args.items():
                     message[n] = v
-            entry = {"code": getattr(logRec, "messageCode", None),
+            entry = {"code": getattr(logRec, "messageCode", ""),
                      "level": logRec.levelname.lower(),
-                     "refs": getattr(logRec, "refs", None),
+                     "refs": getattr(logRec, "refs", []),
                      "message": message}
             entries.append(entry)
         if clear:
