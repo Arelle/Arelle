@@ -40,6 +40,7 @@ class ModelDocumentType:
 
     TESTCASETYPES: tuple[int, ...] = (TESTCASESINDEX, TESTCASE, REGISTRY, REGISTRYTESTCASE, XPATHTESTSUITE)
     INLINEXBRLTYPES: tuple[int, ...] = (INLINEXBRL, INLINEXBRLDOCUMENTSET)
+    INSTANCETYPES: tuple[int, ...] = (INSTANCE, *INLINEXBRLTYPES)
 
     typeName: tuple[str, ...] = ("unknown XML",
                 "unknown non-XML",
