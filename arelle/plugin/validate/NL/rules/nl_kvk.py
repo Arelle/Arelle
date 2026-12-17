@@ -1533,10 +1533,8 @@ def rule_nl_kvk_4_2_2_2(
     disclosureSystemYear = DISCLOSURE_SYSTEM_YEARS.get(val.disclosureSystem.name) if val.disclosureSystem.name else None
     if disclosureSystemYear is not None and disclosureSystemYear >= 2026:
         allowedDomainItemTypes = QN_DOMAIN_ITEM_TYPES_2026
-        dtrDescription = '"https://www.xbrl.org/dtr/type/2024-01-31/types.xsd"'
     else:
         allowedDomainItemTypes = QN_DOMAIN_ITEM_TYPES
-        dtrDescription = '"https://www.xbrl.org/dtr/type/2022-03-31/types.xsd" or "https://www.xbrl.org/dtr/type/2024-01-31/types.xsd"'
     domainMembersWrongType = []
     domainMembers = pluginData.getDimensionalData(val.modelXbrl).domainMembers
     extensionData = pluginData.getExtensionData(val.modelXbrl)
@@ -1549,7 +1547,7 @@ def rule_nl_kvk_4_2_2_2(
             modelObject=domainMembersWrongType,
             msg=_("Domain members must have domainItemType data type as defined in %(dtr)s. "
                   "Update to follow appropriate Data Type Registry."),
-            dtr=dtrDescription,
+            dtr=" or ".join(sorted(f'"{qn.namespaceURI}/types.xsd"' for qn in allowedDomainItemTypes if qn is not None)),
         )
 
 
