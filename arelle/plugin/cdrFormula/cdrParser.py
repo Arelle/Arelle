@@ -22,7 +22,8 @@ Grammar, as found in published FFIEC taxonomies (Call Report 2001-2026, UBPR):
                 | qname                             fact reference without period offset
                 | '(' expr ')'
 
-Keywords and function names are case insensitive. Strings may use single or double quotes,
+Keywords and function names are case insensitive.  Comparison operators may contain a space (< =) or
+be reversed (=>), as published edits write them. Strings may use single or double quotes,
 with a doubled quote as escape.
 
 See COPYRIGHT.md for copyright information.
@@ -135,12 +136,16 @@ _TOKEN_RE = re.compile(
     rf"|(?P<offset>(?<=\[)\s*-?P\d+[A-Za-z]?(?:/-?\d+-(?:\d+|end))?\s*(?=\]))"
     rf"|(?P<qname>[{_NAME_START}][{_NAME_CHAR}]*:[{_NAME_START}][{_NAME_CHAR}.]*)"
     rf"|(?P<name>[{_NAME_START}][{_NAME_CHAR}]*(?:\.[{_NAME_START}][{_NAME_CHAR}]*)*)"
-    r"|(?P<op><>|!=|<=|>=|[-+*/^&=<>(),\[\]#])"
+    # comparison operators may be written with a space inside (< =, > =) or reversed (=>, = <), as
+    # published edits from 2005 to 2026 do (e.g. R7020.7628, R8460.6907, R6550.1741)
+    r"|(?P<cmp><\s*>|<\s*=|>\s*=|=\s*>|=\s*<|!=)"
+    r"|(?P<op>[-+*/^&=<>(),\[\]#])"
 )
 
 _KEYWORD_OPS = {"and", "or", "xor", "not"}
 _KEYWORD_LITERALS = {"true": True, "false": False, "null": None}
 _COMPARISONS = {"=", "<>", "!=", "<", "<=", ">", ">="}
+_NORMALIZED_COMPARISONS = {"<>": "<>", "!=": "<>", "<=": "<=", ">=": ">=", "=>": ">=", "=<": "<="}
 
 
 def tokenize(source: str) -> list[tuple[str, str, int]]:
@@ -156,6 +161,8 @@ def tokenize(source: str) -> list[tuple[str, str, int]]:
         if kind != "ws":
             if kind == "name" and text.lower() in _KEYWORD_OPS:
                 kind = "kwop"
+            elif kind == "cmp":
+                kind, text = "op", _NORMALIZED_COMPARISONS[re.sub(r"\s+", "", text)]
             tokens.append((kind, text, pos))
         pos = m.end()
     tokens.append(("end", "", n))
