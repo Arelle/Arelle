@@ -1,6 +1,13 @@
 """
-Runs the CDR formula linkbase of a loaded FFIEC taxonomy (Call Report edits) against the loaded
-instance.
+Runs the CDR formula linkbase of a loaded FFIEC taxonomy against the loaded instance:
+
+- Call Report edits (formula roles ruleType1, ruleType2): each edit passes, fails (logged with its
+  rendered message) or is not decided (it refers to an item not reported).
+- UBPR ratio formulas (formula role ratioFormula): each UBPR value reported in the instance is
+  recomputed from its formula and compared at the reported precision.  The UBPR computes in thousands
+  of dollars, so USD values are read divided by 1000.  Intermediate UBPR values are computed from their
+  own formulas; Call Report instances given with --cdr-prior-instances supply unrounded source items
+  and let earlier quarters be computed too (the UBPR instance carries only rounded copies).
 
 See COPYRIGHT.md for copyright information.
 """
@@ -9,7 +16,7 @@ from __future__ import annotations
 import datetime
 import time
 from collections import Counter
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from lxml import etree
@@ -18,13 +25,16 @@ from arelle import XbrlConst
 from arelle.ModelDtsObject import ModelConcept
 from arelle.ModelXbrl import ModelXbrl
 
-from .cdrEvaluator import CdrEvaluationError, EvaluationContext, FactSource, evaluate, toMessageText
-from .cdrParser import CdrSyntaxError, parse
+from .cdrEvaluator import (CdrEvaluationError, EvaluationContext, FactSource, FormulaFactSource,
+                           agreesWithReported, evaluate, toMessageText)
+from .cdrParser import CdrSyntaxError, Node, parse
 
 # the CDR moved its URIs from http://www.ffiec.gov/ to https://www.cdr.ffiec.gov/ (by 2026)
 CDR_URI_BASES = ("http://www.ffiec.gov/", "https://www.cdr.ffiec.gov/")
 CONCEPT_FORMULA_ARCROLES = tuple(b + "2003/arcrole/concept-formula" for b in CDR_URI_BASES)
 XBRLI = "http://www.xbrl.org/2003/instance"
+RULE_ROLES = ("ruleType1", "ruleType2")
+RATIO_ROLES = ("ratioFormula",)
 
 
 def roleName(role: str | None) -> str:
@@ -44,41 +54,52 @@ def periodEnd(context) -> datetime.date | None:
     return d.date() if isinstance(d, datetime.datetime) else d
 
 
-def typedValue(concept: ModelConcept | None, text: str | None, isNil: bool) -> Any:
+def textValue(concept: ModelConcept | None, text: str | None, isNil: bool, isUnitized: bool, scale: Decimal) -> Any:
+    """A fact value from its text.  Facts with a unit are numbers (the v301 taxonomy leaves some
+    numeric types unresolvable, so the concept's type is not relied on); USD values are divided by scale."""
     if isNil or text is None:
         return None
     text = text.strip()
-    if concept is not None:
-        if concept.isNumeric:
-            return Decimal(text)
-        if concept.baseXsdType == "boolean":
-            return text.lower() in ("true", "1")
+    if isUnitized:
+        try:
+            return Decimal(text) / scale
+        except InvalidOperation:
+            return text
+    if concept is not None and concept.baseXsdType == "boolean":
+        return text.lower() in ("true", "1")
     return text
 
 
-def factValue(fact) -> Any:
+def factValue(fact, scale: Decimal) -> Any:
     if fact.isNil:
         return None
+    if fact.unit is not None or fact.unitID:
+        isUsd = any(m.localName == "USD" for m in (fact.unit.measures[0] if fact.unit is not None else ()))
+        try:
+            v = Decimal(fact.value.strip())
+        except (InvalidOperation, AttributeError):
+            return fact.value
+        return v / scale if isUsd else v
     v = fact.xValue
     if isinstance(v, bool) or v is None:
         return v
-    if isinstance(v, (int, float, Decimal)):
-        return Decimal(str(v)) if isinstance(v, float) else Decimal(v)
     if isinstance(v, (datetime.date, datetime.datetime)):
         return v
     return str(v)
 
 
-def loadPriorInstance(modelXbrl: ModelXbrl, path: str, facts: FactSource, entity: str | None) -> set[datetime.date]:
-    """Add the facts of another period's instance of the same institution, read without a DTS."""
-    tree = etree.parse(path)
-    root = tree.getroot()
+def loadOtherInstance(modelXbrl: ModelXbrl, path: str, facts: FactSource, entity: str | None, scale: Decimal) -> set[datetime.date]:
+    """Add the facts of another instance of the same institution (another period, or for UBPR the Call
+    Report of the same period), read without a DTS."""
+    root = etree.parse(path).getroot()
     contexts: dict[str, tuple[str | None, datetime.date]] = {}
     for c in root.iter(f"{{{XBRLI}}}context"):
         ident = c.findtext(f"{{{XBRLI}}}entity/{{{XBRLI}}}identifier")
         end = c.findtext(f"{{{XBRLI}}}period/{{{XBRLI}}}instant") or c.findtext(f"{{{XBRLI}}}period/{{{XBRLI}}}endDate")
         if end:
             contexts[c.get("id")] = (ident.strip() if ident else None, datetime.date.fromisoformat(end.strip()[:10]))
+    usdUnits = {u.get("id") for u in root.iter(f"{{{XBRLI}}}unit")
+                if any((m.text or "").strip().endswith(":USD") for m in u.iter(f"{{{XBRLI}}}measure"))}
     dates = set()
     for elt in root:
         if not isinstance(elt.tag, str):
@@ -91,12 +112,10 @@ def loadPriorInstance(modelXbrl: ModelXbrl, path: str, facts: FactSource, entity
             continue
         localName = etree.QName(elt).localname
         concepts = modelXbrl.nameConcepts.get(localName)
-        concept = concepts[0] if concepts else None
+        unitRef = elt.get("unitRef")
         isNil = elt.get("{http://www.w3.org/2001/XMLSchema-instance}nil") in ("true", "1")
-        try:
-            facts.add(localName, end, typedValue(concept, elt.text, isNil))
-        except Exception:
-            facts.add(localName, end, (elt.text or "").strip())
+        facts.add(localName, end, textValue(concepts[0] if concepts else None, elt.text, isNil,
+                                            unitRef is not None, scale if unitRef in usdUnits else Decimal(1)))
         dates.add(end)
     return dates
 
@@ -122,96 +141,148 @@ def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Cou
     startedAt = time.time()
     cntlr = modelXbrl.modelManager.cntlr
     cntlr.showStatus(_("CDR formula: compiling"))
+    counts: Counter[str] = Counter()
+    onlyRules = options.get("rules")
 
-    # facts of the instance, by local name and period end
-    facts = FactSource()
+    # formulas, parsed
+    rules: list[tuple[ModelConcept, Any, str, Node]] = []
+    ratios: dict[str, tuple[ModelConcept, Any, Node]] = {}
+    for arcrole in CONCEPT_FORMULA_ARCROLES:
+        for rel in modelXbrl.relationshipSet(arcrole).modelRelationships:
+            concept, formula = rel.fromModelObject, rel.toModelObject
+            if not isinstance(concept, ModelConcept) or formula is None:
+                continue
+            role = roleName(formula.role)
+            name = concept.name.split("_", 1)[-1] if role in RULE_ROLES and "_" in concept.name else concept.name
+            if onlyRules and name not in onlyRules:
+                continue
+            try:
+                prog = parse(formula.get("select") or "")
+            except CdrSyntaxError as err:
+                counts[f"{role} syntax error"] += 1
+                modelXbrl.error("cdrFormula:syntaxError", _("Formula of %(concept)s: %(error)s"),
+                                modelObject=formula, concept=name, error=err)
+                continue
+            if role in RULE_ROLES:
+                rules.append((concept, formula, role, prog))
+            elif role in RATIO_ROLES:
+                ratios[concept.name.upper()] = (concept, formula, prog)
+    isUbpr = bool(ratios)
+    scale = Decimal(1000) if isUbpr else Decimal(1)
+
+    # the instance's report date and institution
     reportDates: Counter[datetime.date] = Counter()
     entities: Counter[str] = Counter()
+    for fact in modelXbrl.factsInInstance:
+        if fact.context is not None:
+            end = periodEnd(fact.context)
+            if end is not None:
+                reportDates[end] += 1
+                entities[fact.context.entityIdentifier[1]] += 1
+    if not reportDates:
+        modelXbrl.info("cdrFormula:noFacts", _("CDR formula: the instance has no facts to validate."), modelObject=modelXbrl)
+        return counts
+    reportDate = max(reportDates)
+    entity = entities.most_common(1)[0][0]
+
+    # facts: other instances first (for UBPR, unrounded Call Report items win over the UBPR copies)
+    facts = FormulaFactSource({k: v[2] for k, v in ratios.items()}) if isUbpr else FactSource()
+    otherDates: set[datetime.date] = set()
+    for path in options.get("priorInstances") or ():
+        try:
+            otherDates |= loadOtherInstance(modelXbrl, path, facts, entity, scale)
+        except (OSError, etree.XMLSyntaxError) as err:
+            modelXbrl.error("cdrFormula:priorInstanceError", _("CDR formula: instance %(file)s not loaded: %(error)s"),
+                            modelObject=modelXbrl, file=path, error=err)
+    reported: dict[str, Any] = {}  # concept name (upper case) -> fact at the report date
+    instanceDates: set[datetime.date] = set()
     for fact in modelXbrl.factsInInstance:
         if fact.context is None or fact.concept is None:
             continue
         end = periodEnd(fact.context)
         if end is None:
             continue
-        facts.add(fact.concept.name, end, factValue(fact))
-        reportDates[end] += 1
-        entities[fact.context.entityIdentifier[1]] += 1
-    if not reportDates:
-        modelXbrl.info("cdrFormula:noFacts", _("CDR formula: the instance has no facts to validate."), modelObject=modelXbrl)
-        return Counter()
-    reportDate = max(reportDates)
-    entity = entities.most_common(1)[0][0] if entities else None
+        facts.add(fact.concept.name, end, factValue(fact, scale))
+        instanceDates.add(end)
+        if end == reportDate:
+            reported[fact.concept.name.upper()] = fact
+    priorDates = (otherDates | instanceDates) - {reportDate}
 
-    priorDates: set[datetime.date] = set()
-    for path in options.get("priorInstances") or ():
-        try:
-            priorDates |= loadPriorInstance(modelXbrl, path, facts, entity)
-        except (OSError, etree.XMLSyntaxError) as err:
-            modelXbrl.error("cdrFormula:priorInstanceError", _("CDR formula: prior-period instance %(file)s not loaded: %(error)s"),
-                            modelObject=modelXbrl, file=path, error=err)
-    priorDates.discard(reportDate)
-
-    formConcepts = {c.name for rel in modelXbrl.relationshipSet(XbrlConst.parentChild).modelRelationships
-                    for c in (rel.fromModelObject, rel.toModelObject) if isinstance(c, ModelConcept)}
-    ctx = EvaluationContext(facts, reportDate, priorDates, formConcepts or None)
+    formConcepts = None
+    if not isUbpr:
+        formConcepts = {c.name for rel in modelXbrl.relationshipSet(XbrlConst.parentChild).modelRelationships
+                        for c in (rel.fromModelObject, rel.toModelObject) if isinstance(c, ModelConcept)} or None
+    ctx = EvaluationContext(facts, reportDate, priorDates, formConcepts)
+    if isUbpr:
+        facts.reportDate = reportDate
+        facts.allDates = otherDates | instanceDates
+        facts.deriveDates = otherDates - {reportDate}  # quarters with Call Report source data
+        facts.contexts[reportDate] = ctx
     trace = options.get("trace", False)
-    onlyRules = options.get("rules")
-    counts: Counter[str] = Counter()
     unknownReasons: Counter[str] = Counter()
 
     cntlr.showStatus(_("CDR formula: evaluating edits"))
-    for arcrole in CONCEPT_FORMULA_ARCROLES:
-        for rel in modelXbrl.relationshipSet(arcrole).modelRelationships:
-            concept, formula = rel.fromModelObject, rel.toModelObject
-            if concept is None or formula is None:
+    for concept, formula, ruleType, prog in rules:
+        editName = concept.name.split("_", 1)[-1] if "_" in concept.name else concept.name
+        counts[f"{ruleType} total"] += 1
+        ctx.reset()
+        try:
+            result = evaluate(prog, ctx)
+        except (CdrEvaluationError, ArithmeticError, ValueError, TypeError) as err:
+            counts[f"{ruleType} evaluation error"] += 1
+            modelXbrl.error("cdrFormula:evaluationError", _("Edit %(edit)s could not be evaluated: %(error)s"),
+                            modelObject=formula, edit=editName, error=getattr(err, "message", err))
+            continue
+        if result is True:
+            counts[f"{ruleType} pass"] += 1
+            if trace:
+                modelXbrl.info("cdrFormula:pass", _("Edit %(edit)s passed"), modelObject=formula, edit=editName)
+        elif result is None:
+            counts[f"{ruleType} unknown"] += 1
+            reason = ", ".join(sorted(ctx.nullReasons)) or "unknown"
+            unknownReasons[reason] += 1
+            if trace:
+                modelXbrl.info("cdrFormula:unknown", _("Edit %(edit)s not decided (%(reason)s): %(missing)s"),
+                               modelObject=formula, edit=editName, reason=reason,
+                               missing=", ".join(ctx.missingFacts[:10]))
+        elif result is False:
+            counts[f"{ruleType} fail"] += 1
+            msgs = ruleMessages(modelXbrl, concept)
+            text = renderMessage(msgs["ruleMessage1"], ctx) if "ruleMessage1" in msgs else ""
+            level = "ERROR" if ruleType == "ruleType1" else "WARNING"
+            modelXbrl.log(level, f"cdrFormula:{ruleType}", _("Edit %(edit)s failed: %(message)s"),
+                          modelObject=concept, edit=editName, message=text)
+        else:
+            counts[f"{ruleType} non-boolean result"] += 1
+            modelXbrl.error("cdrFormula:nonBooleanResult", _("Edit %(edit)s gave %(value)s, not true or false"),
+                            modelObject=formula, edit=editName, value=toMessageText(result))
+
+    if isUbpr:
+        cntlr.showStatus(_("CDR formula: recomputing UBPR values"))
+        for key, (concept, formula, prog) in sorted(ratios.items()):
+            fact = reported.get(key)
+            if fact is None:
                 continue
-            ruleType = roleName(formula.role)
-            editName = concept.name.split("_", 1)[-1] if "_" in concept.name else concept.name
-            if onlyRules and editName not in onlyRules:
-                continue
-            select = formula.get("select") or ""
-            counts[f"{ruleType} total"] += 1
-            try:
-                prog = parse(select)
-            except CdrSyntaxError as err:
-                counts[f"{ruleType} syntax error"] += 1
-                modelXbrl.error("cdrFormula:syntaxError", _("Edit %(edit)s: %(error)s"),
-                                modelObject=formula, edit=editName, error=err)
-                continue
-            ctx.reset()
-            try:
-                result = evaluate(prog, ctx)
-            except (CdrEvaluationError, ArithmeticError, ValueError, TypeError) as err:
-                counts[f"{ruleType} evaluation error"] += 1
-                modelXbrl.error("cdrFormula:evaluationError", _("Edit %(edit)s could not be evaluated: %(error)s"),
-                                modelObject=formula, edit=editName, error=getattr(err, "message", err))
-                continue
-            if result is True:
-                counts[f"{ruleType} pass"] += 1
+            reportedValue = factValue(fact, scale)
+            decimals = "0" if isinstance(reportedValue, Decimal) and scale != 1 and fact.unit is not None and \
+                any(m.localName == "USD" for m in fact.unit.measures[0]) else fact.decimals
+            computed = facts.computed(concept.name, reportDate)
+            if computed is None:
+                counts["ratio undecided"] += 1
                 if trace:
-                    modelXbrl.info("cdrFormula:pass", _("Edit %(edit)s passed"), modelObject=formula, edit=editName)
-            elif result is None:
-                counts[f"{ruleType} unknown"] += 1
-                reason = ", ".join(sorted(ctx.nullReasons)) or "unknown"
-                unknownReasons[reason] += 1
-                if trace:
-                    modelXbrl.info("cdrFormula:unknown", _("Edit %(edit)s not decided (%(reason)s): %(missing)s"),
-                                   modelObject=formula, edit=editName, reason=reason,
-                                   missing=", ".join(ctx.missingFacts[:10]))
-            elif result is False:
-                counts[f"{ruleType} fail"] += 1
-                msgs = ruleMessages(modelXbrl, concept)
-                text = renderMessage(msgs["ruleMessage1"], ctx) if "ruleMessage1" in msgs else ""
-                level = "ERROR" if ruleType == "ruleType1" else "WARNING"
-                modelXbrl.log(level, f"cdrFormula:{ruleType}", _("Edit %(edit)s failed: %(message)s"),
-                              modelObject=concept, edit=editName, message=text)
+                    modelXbrl.info("cdrFormula:ratioUndecided", _("UBPR %(concept)s reported %(reported)s, formula gives no value"),
+                                   modelObject=fact, concept=concept.name, reported=toMessageText(reportedValue))
+            elif agreesWithReported(computed, reportedValue, decimals):
+                counts["ratio agrees"] += 1
             else:
-                counts[f"{ruleType} non-boolean result"] += 1
-                modelXbrl.error("cdrFormula:nonBooleanResult", _("Edit %(edit)s gave %(value)s, not true or false"),
-                                modelObject=formula, edit=editName, value=toMessageText(result))
+                counts["ratio differs"] += 1
+                modelXbrl.warning("cdrFormula:ratioDiffers",
+                                  _("UBPR %(concept)s reported %(reported)s, formula gives %(computed)s: %(select)s"),
+                                  modelObject=fact, concept=concept.name, reported=toMessageText(reportedValue),
+                                  computed=toMessageText(computed), select=(formula.get("select") or "")[:300])
 
     modelXbrl.info("cdrFormula:summary",
-                   _("CDR formula: report date %(date)s, entity %(entity)s, %(priors)s prior periods loaded; %(counts)s; "
+                   _("CDR formula: report date %(date)s, entity %(entity)s, %(priors)s other periods loaded; %(counts)s; "
                      "undecided because of: %(reasons)s; %(secs)s secs"),
                    modelObject=modelXbrl, date=reportDate.isoformat(), entity=entity, priors=len(priorDates),
                    counts=", ".join(f"{k} {v}" for k, v in sorted(counts.items())),

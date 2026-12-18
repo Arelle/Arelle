@@ -64,31 +64,103 @@ def offsetDate(reportDate: datetime.date, offset: str | None) -> datetime.date:
         return monthEnd(year, mon)
     if unit == "D":
         return reportDate + datetime.timedelta(days=n)
+    if unit == "Z":
+        # UBPR only (one formula, uc:UBPRD237 = uc:UBPR4635[-P1Z]); taken as the December year end
+        # n years back.  Checked against published UBPR values (see the cdr-formula stream HANDOFF).
+        return datetime.date(reportDate.year + n, 12, 31)
     raise CdrEvaluationError(f"unsupported period offset unit {offset}")
 
 
 class FactSource:
     """Facts by (concept local name, period end date).  The validator fills one from the loaded
-    instance and, optionally, from instances of prior periods of the same institution."""
+    instance and, optionally, from instances of prior periods of the same institution.
+    Local names are matched without regard to case: published formulas write cc:RCONj473 and
+    uc:UBPRd304 for the concepts RCONJ473 and UBPRD304."""
 
     def __init__(self) -> None:
         self.values: dict[tuple[str, datetime.date], Any] = {}
 
     def add(self, localName: str, endDate: datetime.date, value: Any) -> None:
-        self.values.setdefault((localName, endDate), value)
+        self.values.setdefault((localName.upper(), endDate), value)
 
     def get(self, localName: str, endDate: datetime.date) -> tuple[bool, Any]:
-        key = (localName, endDate)
+        key = (localName.upper(), endDate)
         if key in self.values:
             return True, self.values[key]
         return False, None
+
+
+class FormulaFactSource(FactSource):
+    """Facts, except that concepts with a formula (UBPR ratio formulas) are computed from it: at the
+    report date, and at earlier period ends in deriveDates (those for which source data is loaded).
+    A computed NULL falls back to the reported value.  Values are memoized per (concept, date).
+    This is how the UBPR is produced: published UBPR values agree with values computed this way from
+    unrounded Call Report inputs (99.75% of 7.9 million comparisons, 2026-09-30)."""
+
+    def __init__(self, formulas: dict[str, Node]):
+        super().__init__()
+        self.formulas = {k.upper(): v for k, v in formulas.items()}
+        self.memo: dict[tuple[str, datetime.date], Any] = {}
+        self.active: set[tuple[str, datetime.date]] = set()
+        self.contexts: dict[datetime.date, EvaluationContext] = {}
+        self.reportDate: datetime.date | None = None
+        self.deriveDates: set[datetime.date] = set()
+        self.allDates: set[datetime.date] = set()
+
+    def contextFor(self, date: datetime.date) -> EvaluationContext:
+        if date not in self.contexts:
+            self.contexts[date] = EvaluationContext(self, date, {d for d in self.allDates if d < date})
+        return self.contexts[date]
+
+    def computed(self, localName: str, endDate: datetime.date) -> Any:
+        key = (localName.upper(), endDate)
+        if key not in self.memo:
+            self.active.add(key)
+            ctx = self.contextFor(endDate)
+            saved = (ctx.nullReasons.copy(), list(ctx.missingFacts))
+            try:
+                v = evaluate(self.formulas[key[0]], ctx)
+            except (CdrEvaluationError, ArithmeticError, ValueError, TypeError):
+                v = None
+            ctx.nullReasons, ctx.missingFacts = saved
+            self.active.discard(key)
+            self.memo[key] = v
+        return self.memo[key]
+
+    def get(self, localName: str, endDate: datetime.date) -> tuple[bool, Any]:
+        key = (localName.upper(), endDate)
+        if key[0] in self.formulas and key not in self.active and (
+                endDate == self.reportDate or endDate in self.deriveDates):
+            v = self.computed(localName, endDate)
+            if v is not None:
+                return True, v
+        return super().get(localName, endDate)
+
+
+def agreesWithReported(computed: Any, reported: Any, decimals: str | None) -> bool:
+    """Whether a computed value agrees with a reported one at the reported precision.  Published UBPR
+    values are truncated rather than rounded, and computed in binary floating point (an exact 100 can
+    be published as 99.99), so rounding or truncation, with 1e-9 slack either way, agree."""
+    if computed is None or reported is None:
+        return computed is reported
+    if isinstance(computed, datetime.date) or isinstance(reported, datetime.date):
+        return _toDate(computed) == _toDate(reported)
+    if isinstance(reported, Decimal) and not isinstance(computed, (str, bool)):
+        c = _toNumber(computed)
+        unit = Decimal(1).scaleb(-int(decimals)) if decimals not in (None, "INF") else Decimal("1e-6")
+        if abs(c - reported) <= unit / 2 + Decimal("1e-9"):
+            return True
+        slack = Decimal("1e-9")
+        return any((c + d).quantize(unit, rounding=ROUND_DOWN) == reported for d in (slack, -slack))
+    return _str(computed).strip() == _str(reported).strip()
 
 
 class EvaluationContext:
     def __init__(self, facts: FactSource, reportDate: datetime.date, priorDates: set[datetime.date] | None = None,
                  formConcepts: set[str] | None = None):
         self.facts = facts
-        self.formConcepts = formConcepts  # local names of the items on the form (presentation), if known
+        # upper-cased local names of the items on the form (presentation), if known
+        self.formConcepts = {c.upper() for c in formConcepts} if formConcepts is not None else None
         # "strict": NULL in any And/Or operand makes the result NULL, so an edit that refers to an item
         # not reported is not decided (CDR edits rely on this: "... And cc:RCON2170[P0] >= 0" limits an
         # edit to forms that report RCON2170).  "kleene": False And NULL = False, True Or NULL = True.
@@ -220,7 +292,7 @@ def evaluate(node: Node, ctx: EvaluationContext) -> Any:
             if endDate == ctx.reportDate:
                 if ctx.formConcepts is None:
                     ctx.null("missing fact")
-                elif node.localName in ctx.formConcepts:
+                elif node.localName.upper() in ctx.formConcepts:
                     ctx.null("item on form not reported")
                 else:
                     ctx.null("item not on form")
@@ -293,6 +365,8 @@ def evaluate(node: Node, ctx: EvaluationContext) -> Any:
     if t is Name:
         if node.name == "context.period.enddate":
             return ctx.reportDate
+        if node.name == "ann":
+            return annualizationFactor(ctx)
         raise CdrEvaluationError(f"unknown name {node.name}", node)
     if t is ConceptRef:
         raise CdrEvaluationError("concept reference outside a function that takes one", node)
@@ -451,9 +525,122 @@ FUNCTIONS: dict[str, Callable[[Call, EvaluationContext], Any]] = {
     "in": _fIn,
     "inttostring": _fIntToString,
     "not": _fNot,
-    # UBPR functions (pctof, pctofann, pct, pctann, changeqi, changeyi, changeqa, changeya,
-    # cavg04x, cavg05x) await their definitions from the UBPR User's Guide, Technical Information.
+    # UBPR functions are added below
 }
+
+
+# UBPR functions (UBPR User's Guide, Technical Information, "Mathematical Calculation Used").  The guide
+# describes them in words; the arithmetic below is checked against published UBPR values.
+
+def annualizationFactor(ctx: EvaluationContext) -> Decimal:
+    """Year-to-date amounts are annualized by 12 / months elapsed in the calendar year."""
+    return Decimal(12) / Decimal(ctx.reportDate.month)
+
+
+def _ratio(node: Call, ctx: EvaluationContext, scale: int, annualize: bool) -> Any:
+    a, b = (_toNumber(v) for v in _args(node, ctx, 2))
+    if a is None or b is None:
+        return None
+    if b == 0:
+        return ctx.null("division by zero")
+    r = a / b * scale
+    return r * annualizationFactor(ctx) if annualize else r
+
+
+def _conceptArg(node: Call, i: int = 0) -> str:
+    arg = node.args[i] if i < len(node.args) else None
+    if isinstance(arg, ConceptRef):
+        return arg.localName
+    if isinstance(arg, FactRef):
+        return arg.localName
+    raise CdrEvaluationError(f"{node.name} argument {i + 1} must be a concept such as #uc:UBPR4010", node)
+
+
+def _valueAt(ctx: EvaluationContext, localName: str, endDate: datetime.date) -> Any:
+    found, value = ctx.facts.get(localName, endDate)
+    if not found:
+        if endDate == ctx.reportDate:
+            ctx.null("missing fact")
+        elif endDate in ctx.priorDates:
+            ctx.null("missing prior-period fact")
+        else:
+            ctx.null("prior period not loaded")
+        ctx.missingFacts.append(f"{localName}[{endDate.isoformat()}]")
+        return None
+    return _toNumber(value)
+
+
+def _change(unit: str, signAdjusted: bool) -> Callable[[Call, EvaluationContext], Any]:
+    """Percent change of a concept from n quarters (Q) or years (Y) back to the current period.
+    Sign adjusted divides by the absolute prior value, so that a rise reads as positive."""
+    def f(node: Call, ctx: EvaluationContext) -> Any:
+        if len(node.args) != 2:
+            raise CdrEvaluationError(f"{node.name} takes 2 arguments", node)
+        name = _conceptArg(node)
+        n = _toNumber(evaluate(node.args[1], ctx))
+        if n is None:
+            return None
+        cur = _valueAt(ctx, name, ctx.reportDate)
+        prior = _valueAt(ctx, name, offsetDate(ctx.reportDate, f"-P{int(n)}{unit}"))
+        if cur is None or prior is None:
+            return None
+        if prior == 0:
+            return ctx.null("division by zero")
+        return (cur - prior) / (abs(prior) if signAdjusted else prior) * 100
+    return f
+
+
+def _averageWindow(kind: str) -> Callable[[Call, EvaluationContext], Any]:
+    """CAVG02X: current and the prior quarter if in the same calendar year; CAVG04X: the quarters of the
+    current calendar year to date; CAVG05X: those and the prior December.  Averages the quarters that
+    have a value; NULL if the current quarter has none."""
+    def f(node: Call, ctx: EvaluationContext) -> Any:
+        name = _conceptArg(node)
+        q = (ctx.reportDate.month - 1) // 3 + 1  # quarter of the year, 1..4
+        count = {"2": min(q, 2), "4": q, "5": q + 1}[kind]
+        values = []
+        for i in range(count):
+            v = _valueAt(ctx, name, offsetDate(ctx.reportDate, f"-P{i}Q"))
+            if i == 0 and v is None:
+                return None
+            if v is not None:
+                values.append(v)
+        return sum(values) / len(values)
+    return f
+
+
+def _fDateDiff(node: Call, ctx: EvaluationContext) -> Any:
+    interval, d1, d2 = _args(node, ctx, 3)
+    d1, d2 = _toDate(d1), _toDate(d2)
+    if interval is None or d1 is None or d2 is None:
+        return None
+    if d1 > d2:
+        return Decimal(-1)
+    interval = _str(interval).upper()
+    if interval == "DAY":
+        return Decimal((d2 - d1).days)
+    months = (d2.year - d1.year) * 12 + d2.month - d1.month
+    if interval == "QTR":
+        return Decimal(months // 3)
+    if interval == "YEAR":
+        return Decimal(months // 12)
+    raise CdrEvaluationError(f"datediff interval {interval}", node)
+
+
+FUNCTIONS.update({
+    "pct": lambda node, ctx: _ratio(node, ctx, 1, False),
+    "pctann": lambda node, ctx: _ratio(node, ctx, 1, True),
+    "pctof": lambda node, ctx: _ratio(node, ctx, 100, False),
+    "pctofann": lambda node, ctx: _ratio(node, ctx, 100, True),
+    "changeqi": _change("Q", False),
+    "changeqa": _change("Q", True),
+    "changeyi": _change("Y", False),
+    "changeya": _change("Y", True),
+    "cavg02x": _averageWindow("2"),
+    "cavg04x": _averageWindow("4"),
+    "cavg05x": _averageWindow("5"),
+    "datediff": _fDateDiff,
+})
 
 
 def toMessageText(value: Any) -> str:

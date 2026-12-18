@@ -1,6 +1,7 @@
 """
-CDR formula: runs the FFIEC Central Data Repository (CDR) formula linkbase (Call Report edits) of a
-loaded FFIEC taxonomy against the loaded Call Report instance.
+CDR formula: runs the FFIEC Central Data Repository (CDR) formula linkbase of a loaded FFIEC taxonomy
+against the loaded instance: Call Report edits on a Call Report, and UBPR ratio formulas on a UBPR
+instance (each reported UBPR value is recomputed and compared).
 
 The formula linkbase is discovered with the taxonomy (linkbaseRef role .../2003/role/formulaLinkbaseRef);
 each edit is a formula resource whose select attribute holds a CDR expression, linked from the edit's
@@ -9,8 +10,10 @@ and ruleMessage2.
 
 Command line options:
   --cdr-formula                   run CDR formula edits when validating (on by default when the plug-in is loaded)
-  --cdr-prior-instances FILES     instances of prior periods of the same institution, separated by |,
-                                  for edits referring to [-P1Q], [-P1Y] and similar offsets
+  --cdr-prior-instances FILES     other instances of the same institution, separated by |: Call Reports
+                                  of prior periods for edits referring to [-P1Q], [-P1Y] and similar
+                                  offsets; for a UBPR instance, the institution's Call Reports of the
+                                  current and prior quarters (unrounded source items)
   --cdr-rules NAMES               only these edits (names separated by |), e.g. R.RCA.1|Neg.RCA
   --cdr-trace                     log each edit's outcome, including passes and undecided edits
 
@@ -56,7 +59,7 @@ def validateFinally(val, *args: Any, **kwargs: Any) -> None:
 __pluginInfo__ = {
     "name": "CDR Formula",
     "version": "0.1",
-    "description": "Runs FFIEC CDR formula linkbase edits (Call Report) against a Call Report instance.",
+    "description": "Runs FFIEC CDR formula linkbases: Call Report edits, and UBPR ratio formulas recomputed and compared.",
     "license": "Apache-2",
     "author": authorLabel,
     "copyright": copyrightLabel,
