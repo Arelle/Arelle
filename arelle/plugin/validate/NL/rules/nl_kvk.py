@@ -58,6 +58,8 @@ from ..DisclosureSystems import (
     DISCLOSURE_SYSTEM_YEARS,
     DISCLOSURE_SYSTEM_NL_INLINE_2024_GAAP_OTHER,
     ALL_NL_INLINE_DISCLOSURE_SYSTEMS,
+    NL_INLINE_DISCLOSURE_SYSTEMS_2024,
+    NL_INLINE_DISCLOSURE_SYSTEMS_2025,
     NL_INLINE_DISCLOSURE_SYSTEMS_2025_AND_NEWER,
     NL_INLINE_GAAP_OTHER_DISCLOSURE_SYSTEMS_2025_AND_NEWER,
     NL_INLINE_GAAP_IFRS_DISCLOSURE_SYSTEMS,
@@ -386,7 +388,10 @@ def rule_nl_kvk_3_2_4_2 (
 
 @validation(
     hook=ValidationHook.XBRL_FINALLY,
-    disclosureSystems=ALL_NL_INLINE_DISCLOSURE_SYSTEMS,
+    disclosureSystems=[
+        *NL_INLINE_DISCLOSURE_SYSTEMS_2024,
+        *NL_INLINE_DISCLOSURE_SYSTEMS_2025,
+    ],
 )
 def rule_nl_kvk_3_2_7_1 (
         pluginData: PluginValidationDataExtension,
@@ -399,7 +404,9 @@ def rule_nl_kvk_3_2_7_1 (
     while other data types (e.g., xbrli:stringItemType) are assigned @escape="false".
 
     Starting in 2025, non-textBlockItemType facts containing special characters like '&' or '<' must also
-    be assigned @escape="true"
+    be assigned @escape="true".
+
+    The 2026 taxonomy no longer includes this rule.
     """
     disclosureSystemYear = DISCLOSURE_SYSTEM_YEARS.get(val.disclosureSystem.name) if val.disclosureSystem.name else None
     escapeWorthyStr = regex.compile(r".*[<&]")
