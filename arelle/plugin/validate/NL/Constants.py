@@ -4,7 +4,7 @@ See COPYRIGHT.md for copyright information.
 import re
 
 from arelle.FunctionIxt import ixtNamespaces
-from arelle.ModelValue import qname
+from arelle.ModelValue import QName
 
 DEFAULT_MEMBER_ROLE_URI = "https://www.nltaxonomie.nl/kvk/role/axis-defaults"
 XBRLI_IDENTIFIER_PATTERN = re.compile(r"^(?!00)\d{8}$")
@@ -91,10 +91,15 @@ TAXONOMY_URLS_BY_YEAR = (
     }),
 )
 
-QN_DOMAIN_ITEM_TYPES = frozenset((
-    qname("{http://www.xbrl.org/dtr/type/2022-03-31}nonnum:domainItemType"),
-    qname("{http://www.xbrl.org/dtr/type/2024-01-31}nonnum:domainItemType")
-))
+# Allowed domainItemType QNames mapped to the schema location of the DTR that defines them.
+QN_DOMAIN_ITEM_TYPES: dict[QName, str] = {
+    QName("nonnum", "http://www.xbrl.org/dtr/type/2022-03-31", "domainItemType"): "https://www.xbrl.org/dtr/type/2022-03-31/types.xsd",
+    QName("nonnum", "http://www.xbrl.org/dtr/type/2024-01-31", "domainItemType"): "https://www.xbrl.org/dtr/type/2024-01-31/types.xsd",
+}
+
+QN_DOMAIN_ITEM_TYPES_2026: dict[QName, str] = {
+    QName("nonnum", "http://www.xbrl.org/dtr/type/2024-01-31", "domainItemType"): "https://www.xbrl.org/dtr/type/2024-01-31/types.xsd",
+}
 
 STANDARD_TAXONOMY_URL_PREFIXES = frozenset((
     "http://www.nltaxonomie.nl/ifrs/20",

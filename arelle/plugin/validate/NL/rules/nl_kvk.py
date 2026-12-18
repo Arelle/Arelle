@@ -48,6 +48,7 @@ from ..Constants import (
     MAX_REPORT_PACKAGE_SIZE_MBS,
     NON_DIMENSIONALIZED_LINE_ITEM_LINKROLES,
     QN_DOMAIN_ITEM_TYPES,
+    QN_DOMAIN_ITEM_TYPES_2026,
     STANDARD_TAXONOMY_URL_PREFIXES,
     SUPPORTED_IMAGE_TYPES_BY_IS_FILE,
     TAXONOMY_URLS_BY_YEAR,
@@ -1525,19 +1526,29 @@ def rule_nl_kvk_4_2_2_2(
     """
     NL-KVK.4.2.2.2: Domain members MUST have domainItemType data type as defined in
     https://www.xbrl.org/dtr/type/2022-03-31/types.xsd or https://www.xbrl.org/dtr/type/2024-01-31/types.xsd
+
+    Starting in 2026, domain members MUST have domainItemType data type as defined in
+    https://www.xbrl.org/dtr/type/2024-01-31/types.xsd
     """
+    disclosureSystemYear = DISCLOSURE_SYSTEM_YEARS.get(val.disclosureSystem.name) if val.disclosureSystem.name else None
+    if disclosureSystemYear is not None and disclosureSystemYear >= 2026:
+        allowedDomainItemTypes = QN_DOMAIN_ITEM_TYPES_2026
+    else:
+        allowedDomainItemTypes = QN_DOMAIN_ITEM_TYPES
     domainMembersWrongType = []
     domainMembers = pluginData.getDimensionalData(val.modelXbrl).domainMembers
     extensionData = pluginData.getExtensionData(val.modelXbrl)
     for concept in extensionData.extensionConcepts:
-        if concept.isDomainMember and concept in domainMembers and concept.typeQname not in QN_DOMAIN_ITEM_TYPES:
+        if concept.isDomainMember and concept in domainMembers and concept.typeQname not in allowedDomainItemTypes:
             domainMembersWrongType.append(concept)
     if len(domainMembersWrongType) > 0:
         yield Validation.error(
             codes="NL.NL-KVK.4.2.2.2.domainMemberWrongDataType",
             modelObject=domainMembersWrongType,
-            msg=_('Domain members must have domainItemType data type as defined in "https://www.xbrl.org/dtr/type/2022-03-31/types.xsd".'
-                  'Update to follow appropriate Data Type Registry.'))
+            msg=_("Domain members must have domainItemType data type as defined in %(dtr)s. "
+                  "Update to follow appropriate Data Type Registry."),
+            dtr=" or ".join(f'"{url}"' for url in sorted(allowedDomainItemTypes.values())),
+        )
 
 
 @validation(
