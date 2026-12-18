@@ -1547,7 +1547,7 @@ def rule_nl_kvk_4_2_2_2(
             modelObject=domainMembersWrongType,
             msg=_("Domain members must have domainItemType data type as defined in %(dtr)s. "
                   "Update to follow appropriate Data Type Registry."),
-            dtr=" or ".join(sorted(f'"{qn.namespaceURI}/types.xsd"' for qn in allowedDomainItemTypes if qn is not None)),
+            dtr=" or ".join(f'"{url}"' for url in sorted(allowedDomainItemTypes.values())),
         )
 
 
