@@ -147,6 +147,8 @@ def agreesWithReported(computed: Any, reported: Any, decimals: str | None) -> bo
         return _toDate(computed) == _toDate(reported)
     if isinstance(reported, Decimal) and not isinstance(computed, (str, bool)):
         c = _toNumber(computed)
+        if c is None:
+            return False
         unit = Decimal(1).scaleb(-int(decimals)) if decimals not in (None, "INF") else Decimal("1e-6")
         if abs(c - reported) <= unit / 2 + Decimal("1e-9"):
             return True
@@ -253,17 +255,17 @@ def _compare(op: str, a: Any, b: Any) -> bool | None:
     else:
         a, b = _toNumber(a), _toNumber(b)
     if op == "=":
-        return a == b
+        return bool(a == b)
     if op == "<>":
-        return a != b
+        return bool(a != b)
     if op == "<":
-        return a < b
+        return bool(a < b)
     if op == "<=":
-        return a <= b
+        return bool(a <= b)
     if op == ">":
-        return a > b
+        return bool(a > b)
     if op == ">=":
-        return a >= b
+        return bool(a >= b)
     raise CdrEvaluationError(f"unknown comparison {op}")
 
 
@@ -282,10 +284,9 @@ def _truthy(v: Any) -> bool | None:
 
 
 def evaluate(node: Node, ctx: EvaluationContext) -> Any:
-    t = type(node)
-    if t is Literal:
+    if isinstance(node, Literal):
         return node.value
-    if t is FactRef:
+    if isinstance(node, FactRef):
         endDate = offsetDate(ctx.reportDate, node.offset)
         found, value = ctx.facts.get(node.localName, endDate)
         if not found:
@@ -305,7 +306,7 @@ def evaluate(node: Node, ctx: EvaluationContext) -> Any:
         if value is None:
             ctx.null("nil fact")
         return value
-    if t is Binary:
+    if isinstance(node, Binary):
         op = node.op
         if op in ("and", "or", "xor"):
             left = _truthy(evaluate(node.left, ctx))
@@ -348,7 +349,7 @@ def evaluate(node: Node, ctx: EvaluationContext) -> Any:
         if op == "^":
             return a ** b
         raise CdrEvaluationError(f"unknown operator {op}", node)
-    if t is Unary:
+    if isinstance(node, Unary):
         v = evaluate(node.expr, ctx)
         if node.op == "not":
             v = _truthy(v)
@@ -357,18 +358,18 @@ def evaluate(node: Node, ctx: EvaluationContext) -> Any:
         if v is None:
             return None
         return -v if node.op == "-" else v
-    if t is Call:
+    if isinstance(node, Call):
         fn = FUNCTIONS.get(node.name)
         if fn is None:
             raise CdrEvaluationError(f"unsupported function {node.name}", node)
         return fn(node, ctx)
-    if t is Name:
+    if isinstance(node, Name):
         if node.name == "context.period.enddate":
             return ctx.reportDate
         if node.name == "ann":
             return annualizationFactor(ctx)
         raise CdrEvaluationError(f"unknown name {node.name}", node)
-    if t is ConceptRef:
+    if isinstance(node, ConceptRef):
         raise CdrEvaluationError("concept reference outside a function that takes one", node)
     raise CdrEvaluationError(f"cannot evaluate {node!r}", node)
 
@@ -434,19 +435,25 @@ def _datePart(part: str) -> Callable[[Call, EvaluationContext], Any]:
     return f
 
 
-def _fMinMax(pick: Callable) -> Callable[[Call, EvaluationContext], Any]:
+def _fMinMax(pick: Callable[[list[Decimal]], Decimal]) -> Callable[[Call, EvaluationContext], Any]:
     def f(node: Call, ctx: EvaluationContext) -> Any:
         vals = [_toNumber(v) for v in _args(node, ctx)]
-        if any(v is None for v in vals):
+        numbers = [v for v in vals if v is not None]
+        if len(numbers) < len(vals):
             return None
-        return pick(vals)
+        return pick(numbers)
     return f
+
+
+def _digits(vals: list[Any]) -> int:
+    d = _toNumber(vals[1]) if len(vals) > 1 else None
+    return int(d) if d is not None else 0
 
 
 def _fTruncate(node: Call, ctx: EvaluationContext) -> Any:
     vals = _args(node, ctx)
     v = _toNumber(vals[0])
-    digits = int(_toNumber(vals[1])) if len(vals) > 1 and vals[1] is not None else 0
+    digits = _digits(vals)
     if v is None:
         return None
     return v.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_DOWN)
@@ -455,7 +462,7 @@ def _fTruncate(node: Call, ctx: EvaluationContext) -> Any:
 def _fRound(node: Call, ctx: EvaluationContext) -> Any:
     vals = _args(node, ctx)
     v = _toNumber(vals[0])
-    digits = int(_toNumber(vals[1])) if len(vals) > 1 and vals[1] is not None else 0
+    digits = _digits(vals)
     if v is None:
         return None
     return v.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)

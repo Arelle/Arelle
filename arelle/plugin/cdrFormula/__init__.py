@@ -21,16 +21,25 @@ See COPYRIGHT.md for copyright information.
 """
 from __future__ import annotations
 
-from typing import Any
+from optparse import OptionParser
+from typing import TYPE_CHECKING, Any
 
+from arelle.typing import TypeGetText
 from arelle.Version import authorLabel, copyrightLabel
 
 from .cdrValidator import hasCdrFormula, validate
 
+if TYPE_CHECKING:
+    from arelle.CntlrCmdLine import CntlrCmdLine
+    from arelle.RuntimeOptions import RuntimeOptions
+    from arelle.ValidateXbrl import ValidateXbrl
+
+_: TypeGetText
+
 _options: dict[str, Any] = {"enabled": True}
 
 
-def cmdLineOptionExtender(parser, *args: Any, **kwargs: Any) -> None:
+def cmdLineOptionExtender(parser: OptionParser, *args: Any, **kwargs: Any) -> None:
     parser.add_option("--cdr-prior-instances", action="store", dest="cdrPriorInstances",
                       help=_("Instances of prior periods of the same institution, separated by |."))
     parser.add_option("--cdr-rules", action="store", dest="cdrRules",
@@ -41,7 +50,7 @@ def cmdLineOptionExtender(parser, *args: Any, **kwargs: Any) -> None:
                       help=_("Do not run CDR formula edits."))
 
 
-def cmdLineFilingStart(cntlr, options, *args: Any, **kwargs: Any) -> None:
+def cmdLineFilingStart(cntlr: CntlrCmdLine, options: RuntimeOptions, *args: Any, **kwargs: Any) -> None:
     _options["enabled"] = not getattr(options, "cdrNoFormula", False)
     prior = getattr(options, "cdrPriorInstances", None)
     _options["priorInstances"] = [p.strip() for p in prior.split("|") if p.strip()] if prior else []
@@ -50,7 +59,7 @@ def cmdLineFilingStart(cntlr, options, *args: Any, **kwargs: Any) -> None:
     _options["trace"] = bool(getattr(options, "cdrTrace", False))
 
 
-def validateFinally(val, *args: Any, **kwargs: Any) -> None:
+def validateFinally(val: ValidateXbrl, *args: Any, **kwargs: Any) -> None:
     modelXbrl = val.modelXbrl
     if _options.get("enabled") and modelXbrl.modelDocument is not None and hasCdrFormula(modelXbrl):
         validate(modelXbrl, _options)

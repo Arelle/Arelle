@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
+from collections.abc import Iterator
 from typing import Any
 
 
@@ -149,14 +150,14 @@ _NORMALIZED_COMPARISONS = {"<>": "<>", "!=": "<>", "<=": "<=", ">=": ">=", "=>":
 
 
 def tokenize(source: str) -> list[tuple[str, str, int]]:
-    tokens = []
+    tokens: list[tuple[str, str, int]] = []
     pos = 0
     n = len(source)
     while pos < n:
         m = _TOKEN_RE.match(source, pos)
         if m is None:
             raise CdrSyntaxError(f"unexpected character {source[pos]!r}", source, pos)
-        kind = m.lastgroup
+        kind = m.lastgroup or ""
         text = m.group(kind)
         if kind != "ws":
             if kind == "name" and text.lower() in _KEYWORD_OPS:
@@ -327,7 +328,7 @@ def parse(source: str) -> Node:
     return _Parser(source).parse()
 
 
-def walk(node: Node):
+def walk(node: Node) -> Iterator[Node]:
     """Yield node and all its descendants."""
     yield node
     if isinstance(node, Call):

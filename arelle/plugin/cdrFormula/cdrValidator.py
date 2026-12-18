@@ -23,7 +23,9 @@ from lxml import etree
 
 from arelle import XbrlConst
 from arelle.ModelDtsObject import ModelConcept
+from arelle.ModelInstanceObject import ModelContext, ModelFact
 from arelle.ModelXbrl import ModelXbrl
+from arelle.typing import TypeGetText
 
 from .cdrEvaluator import (CdrEvaluationError, EvaluationContext, FactSource, FormulaFactSource,
                            agreesWithReported, evaluate, toMessageText)
@@ -36,6 +38,8 @@ XBRLI = "http://www.xbrl.org/2003/instance"
 RULE_ROLES = ("ruleType1", "ruleType2")
 RATIO_ROLES = ("ratioFormula",)
 
+_: TypeGetText
+
 
 def roleName(role: str | None) -> str:
     return (role or "").rsplit("/", 1)[-1]
@@ -45,7 +49,7 @@ def hasCdrFormula(modelXbrl: ModelXbrl) -> bool:
     return any(modelXbrl.relationshipSet(a).modelRelationships for a in CONCEPT_FORMULA_ARCROLES)
 
 
-def periodEnd(context) -> datetime.date | None:
+def periodEnd(context: ModelContext) -> datetime.date | None:
     d = context.endDatetime  # instants and end dates are held as the following midnight
     if d is None:
         return None
@@ -70,7 +74,7 @@ def textValue(concept: ModelConcept | None, text: str | None, isNil: bool, isUni
     return text
 
 
-def factValue(fact, scale: Decimal) -> Any:
+def factValue(fact: ModelFact, scale: Decimal) -> Any:
     if fact.isNil:
         return None
     if fact.unit is not None or fact.unitID:
@@ -80,12 +84,12 @@ def factValue(fact, scale: Decimal) -> Any:
         except (InvalidOperation, AttributeError):
             return fact.value
         return v / scale if isUsd else v
-    v = fact.xValue
-    if isinstance(v, bool) or v is None:
-        return v
-    if isinstance(v, (datetime.date, datetime.datetime)):
-        return v
-    return str(v)
+    x = fact.xValue
+    if isinstance(x, bool) or x is None:
+        return x
+    if isinstance(x, (datetime.date, datetime.datetime)):
+        return x
+    return str(x)
 
 
 def loadOtherInstance(modelXbrl: ModelXbrl, path: str, facts: FactSource, entity: str | None, scale: Decimal) -> set[datetime.date]:
@@ -136,7 +140,7 @@ def renderMessage(source: str, ctx: EvaluationContext) -> str:
         return f"(message not rendered: {err})"
 
 
-def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Counter:
+def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Counter[str]:
     options = options or {}
     startedAt = time.time()
     cntlr = modelXbrl.modelManager.cntlr
@@ -145,15 +149,15 @@ def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Cou
     onlyRules = options.get("rules")
 
     # formulas, parsed
-    rules: list[tuple[ModelConcept, Any, str, Node]] = []
+    rules: list[tuple[ModelConcept, str, Any, str, Node]] = []  # concept, edit name, formula, role, program
     ratios: dict[str, tuple[ModelConcept, Any, Node]] = {}
     for arcrole in CONCEPT_FORMULA_ARCROLES:
         for rel in modelXbrl.relationshipSet(arcrole).modelRelationships:
             concept, formula = rel.fromModelObject, rel.toModelObject
-            if not isinstance(concept, ModelConcept) or formula is None:
+            if not isinstance(concept, ModelConcept) or formula is None or not concept.name:
                 continue
             role = roleName(formula.role)
-            name = concept.name.split("_", 1)[-1] if role in RULE_ROLES and "_" in concept.name else concept.name
+            name = concept.name.split("_", 1)[-1] if role in RULE_ROLES else concept.name
             if onlyRules and name not in onlyRules:
                 continue
             try:
@@ -164,7 +168,7 @@ def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Cou
                                 modelObject=formula, concept=name, error=err)
                 continue
             if role in RULE_ROLES:
-                rules.append((concept, formula, role, prog))
+                rules.append((concept, name, formula, role, prog))
             elif role in RATIO_ROLES:
                 ratios[concept.name.upper()] = (concept, formula, prog)
     isUbpr = bool(ratios)
@@ -186,7 +190,8 @@ def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Cou
     entity = entities.most_common(1)[0][0]
 
     # facts: other instances first (for UBPR, unrounded Call Report items win over the UBPR copies)
-    facts = FormulaFactSource({k: v[2] for k, v in ratios.items()}) if isUbpr else FactSource()
+    formulaFacts = FormulaFactSource({k: v[2] for k, v in ratios.items()}) if isUbpr else None
+    facts = formulaFacts or FactSource()
     otherDates: set[datetime.date] = set()
     for path in options.get("priorInstances") or ():
         try:
@@ -194,36 +199,36 @@ def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Cou
         except (OSError, etree.XMLSyntaxError) as err:
             modelXbrl.error("cdrFormula:priorInstanceError", _("CDR formula: instance %(file)s not loaded: %(error)s"),
                             modelObject=modelXbrl, file=path, error=err)
-    reported: dict[str, Any] = {}  # concept name (upper case) -> fact at the report date
+    reported: dict[str, ModelFact] = {}  # concept name (upper case) -> fact at the report date
     instanceDates: set[datetime.date] = set()
     for fact in modelXbrl.factsInInstance:
-        if fact.context is None or fact.concept is None:
+        if fact.context is None or fact.concept is None or not fact.concept.name:
             continue
         end = periodEnd(fact.context)
         if end is None:
             continue
-        facts.add(fact.concept.name, end, factValue(fact, scale))
+        factName = fact.concept.name
+        facts.add(factName, end, factValue(fact, scale))
         instanceDates.add(end)
         if end == reportDate:
-            reported[fact.concept.name.upper()] = fact
+            reported[factName.upper()] = fact
     priorDates = (otherDates | instanceDates) - {reportDate}
 
     formConcepts = None
     if not isUbpr:
         formConcepts = {c.name for rel in modelXbrl.relationshipSet(XbrlConst.parentChild).modelRelationships
-                        for c in (rel.fromModelObject, rel.toModelObject) if isinstance(c, ModelConcept)} or None
+                        for c in (rel.fromModelObject, rel.toModelObject) if isinstance(c, ModelConcept) and c.name} or None
     ctx = EvaluationContext(facts, reportDate, priorDates, formConcepts)
-    if isUbpr:
-        facts.reportDate = reportDate
-        facts.allDates = otherDates | instanceDates
-        facts.deriveDates = otherDates - {reportDate}  # quarters with Call Report source data
-        facts.contexts[reportDate] = ctx
+    if formulaFacts is not None:
+        formulaFacts.reportDate = reportDate
+        formulaFacts.allDates = otherDates | instanceDates
+        formulaFacts.deriveDates = otherDates - {reportDate}  # quarters with Call Report source data
+        formulaFacts.contexts[reportDate] = ctx
     trace = options.get("trace", False)
     unknownReasons: Counter[str] = Counter()
 
     cntlr.showStatus(_("CDR formula: evaluating edits"))
-    for concept, formula, ruleType, prog in rules:
-        editName = concept.name.split("_", 1)[-1] if "_" in concept.name else concept.name
+    for concept, editName, formula, ruleType, prog in rules:
         counts[f"{ruleType} total"] += 1
         ctx.reset()
         try:
@@ -257,28 +262,28 @@ def validate(modelXbrl: ModelXbrl, options: dict[str, Any] | None = None) -> Cou
             modelXbrl.error("cdrFormula:nonBooleanResult", _("Edit %(edit)s gave %(value)s, not true or false"),
                             modelObject=formula, edit=editName, value=toMessageText(result))
 
-    if isUbpr:
+    if formulaFacts is not None:
         cntlr.showStatus(_("CDR formula: recomputing UBPR values"))
         for key, (concept, formula, prog) in sorted(ratios.items()):
-            fact = reported.get(key)
-            if fact is None:
+            ratioFact = reported.get(key)
+            if ratioFact is None or not concept.name:
                 continue
-            reportedValue = factValue(fact, scale)
-            decimals = "0" if isinstance(reportedValue, Decimal) and scale != 1 and fact.unit is not None and \
-                any(m.localName == "USD" for m in fact.unit.measures[0]) else fact.decimals
-            computed = facts.computed(concept.name, reportDate)
+            reportedValue = factValue(ratioFact, scale)
+            decimals = "0" if isinstance(reportedValue, Decimal) and scale != 1 and ratioFact.unit is not None and \
+                any(m.localName == "USD" for m in ratioFact.unit.measures[0]) else ratioFact.decimals
+            computed = formulaFacts.computed(concept.name, reportDate)
             if computed is None:
                 counts["ratio undecided"] += 1
                 if trace:
                     modelXbrl.info("cdrFormula:ratioUndecided", _("UBPR %(concept)s reported %(reported)s, formula gives no value"),
-                                   modelObject=fact, concept=concept.name, reported=toMessageText(reportedValue))
+                                   modelObject=ratioFact, concept=concept.name, reported=toMessageText(reportedValue))
             elif agreesWithReported(computed, reportedValue, decimals):
                 counts["ratio agrees"] += 1
             else:
                 counts["ratio differs"] += 1
                 modelXbrl.warning("cdrFormula:ratioDiffers",
                                   _("UBPR %(concept)s reported %(reported)s, formula gives %(computed)s: %(select)s"),
-                                  modelObject=fact, concept=concept.name, reported=toMessageText(reportedValue),
+                                  modelObject=ratioFact, concept=concept.name, reported=toMessageText(reportedValue),
                                   computed=toMessageText(computed), select=(formula.get("select") or "")[:300])
 
     modelXbrl.info("cdrFormula:summary",
