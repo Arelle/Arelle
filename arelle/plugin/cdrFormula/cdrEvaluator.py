@@ -11,6 +11,25 @@ form guards such as "And cc:RCON2170[P0] >= 0" rely on).  The alternative "kleen
 False And NULL = False and True Or NULL = True.  Concatenation treats NULL as the empty string.
 ExistingOf, ExistsNonEmpty, ExistsNonNil and IsNil test for NULL without propagating it.
 
+These semantics are working decisions, taken from the published data rather than from a specification
+that states them: with strict NULL, published, accepted Call Reports pass the edits that apply to their
+form, whereas with Kleene logic form-guarded edits fail on reports of the other forms (R0130.2035,
+guarded by RCON2170, failed on 24 of the 81 FFIEC 031 reports of 2026-09-30, which report RCFD2170).
+
+The reasons a NULL can record (EvaluationContext.null):
+  item not on form             a current-period item that is not in the form's presentation linkbase
+  item on form not reported    a current-period item on the form, with no fact
+  missing fact                 a current-period item with no fact, when the form's items are not known
+  missing prior-period fact    an item with no fact at a prior period end that was loaded
+  prior period not loaded      an item at a prior period end for which no instance was loaded
+  nil fact                     a nil fact
+  division by zero
+
+To add a function, write it as f(node, ctx) -> value, evaluating its own arguments (so that it decides
+how NULL arguments count), and add it to FUNCTIONS under its lower-case name.  Translating it to XBRL
+formula is a separate step (cdrXbrlFormula._Translator.call); an edit using a function the translator
+lacks is reported as not translated.
+
 See COPYRIGHT.md for copyright information.
 """
 from __future__ import annotations
@@ -66,7 +85,7 @@ def offsetDate(reportDate: datetime.date, offset: str | None) -> datetime.date:
         return reportDate + datetime.timedelta(days=n)
     if unit == "Z":
         # UBPR only (one formula, uc:UBPRD237 = uc:UBPR4635[-P1Z]); taken as the December year end
-        # n years back.  Checked against published UBPR values (see the cdr-formula stream HANDOFF).
+        # n years back.  Checked against published UBPR values.
         return datetime.date(reportDate.year + n, 12, 31)
     raise CdrEvaluationError(f"unsupported period offset unit {offset}")
 
@@ -158,6 +177,11 @@ def agreesWithReported(computed: Any, reported: Any, decimals: str | None) -> bo
 
 
 class EvaluationContext:
+    """What an expression is evaluated against: the facts, the report date (P0) that period offsets are
+    counted back from, and the period ends for which prior-period facts were loaded.  It also collects,
+    per evaluation, the reasons for NULLs (nullReasons) and the fact references that found no fact
+    (missingFacts); reset() clears them before each edit."""
+
     def __init__(self, facts: FactSource, reportDate: datetime.date, priorDates: set[datetime.date] | None = None,
                  formConcepts: set[str] | None = None):
         self.facts = facts
@@ -284,6 +308,10 @@ def _truthy(v: Any) -> bool | None:
 
 
 def evaluate(node: Node, ctx: EvaluationContext) -> Any:
+    """The value of a parsed expression: Decimal, str, bool, datetime.date, or None for NULL.  An edit
+    passes on True, fails on False and is not decided on None.  Raises CdrEvaluationError for an
+    unknown function, name or period offset, a wrong number of arguments, or an operand of the wrong
+    type (e.g. a string used as a number)."""
     if isinstance(node, Literal):
         return node.value
     if isinstance(node, FactRef):
@@ -651,4 +679,6 @@ FUNCTIONS.update({
 
 
 def toMessageText(value: Any) -> str:
+    """A value as message text: NULL as the empty string, TRUE or FALSE, numbers in fixed point without
+    trailing zeros, dates in ISO form."""
     return _str(value)

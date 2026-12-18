@@ -51,6 +51,10 @@ class CdrSyntaxError(Exception):
 # AST nodes: small classes with slots; pos is the offset of the node in its source string
 
 class Node:
+    """An expression node.  The evaluator (cdrEvaluator.evaluate) and the translator
+    (cdrXbrlFormula._Translator.translate) dispatch on the node class, so a new node class needs a
+    case in both.  Names, keyword operators and function names are held in lower case, and comparison
+    operators in one spelling each (=, <>, <, <=, >, >=), whatever the source wrote."""
     __slots__ = ("pos",)
 
 
@@ -150,6 +154,9 @@ _NORMALIZED_COMPARISONS = {"<>": "<>", "!=": "<>", "<=": "<=", ">=": ">=", "=>":
 
 
 def tokenize(source: str) -> list[tuple[str, str, int]]:
+    """Tokens (kind, text, offset), ending with ("end", "", len(source)).  Kinds: number, string, offset
+    (the text inside [...]), qname, name, kwop (And, Or, Xor, Not), op (punctuation and comparisons,
+    comparisons normalized)."""
     tokens: list[tuple[str, str, int]] = []
     pos = 0
     n = len(source)
