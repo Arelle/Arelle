@@ -39,8 +39,8 @@ For a UBPR instance, pass the institution's Call Reports of the current and seve
 --cdr-prior-instances.
 
 Logged messages:
-  cdrFormula:ruleType1    ERROR, an edit of formula role ruleType1 failed (taken to be a validity edit)
-  cdrFormula:ruleType2    WARNING, an edit of formula role ruleType2 failed (taken to be a quality edit)
+  cdrFormula:ruleType1    ERROR, a validity edit (formula role ruleType1) failed
+  cdrFormula:ruleType2    WARNING, a quality edit (formula role ruleType2) failed
   cdrFormula:pass, cdrFormula:unknown
                           INFO, with --cdr-trace: an edit passed, or was not decided and why
   cdrFormula:ratioDiffers WARNING, a UBPR value differs from the value computed by its formula
@@ -53,8 +53,13 @@ Logged messages:
                           that is not true or false, or an instance of --cdr-prior-instances not loaded
   cdrFormula:noFacts, cdrFormula:xbrlFormulaSaved
                           INFO
-The mapping of ruleType1 and ruleType2 to validity and quality edits is inferred from the edits, not
-stated in an FFIEC publication.
+Validity and quality edits: FFIEC's "Guidelines for Resolving Edits" define the two types.  The CDR does
+not accept a report until its validity edits pass, while a failed quality edit may instead be explained.
+The taxonomies do not name the types, but their messages show which role is which: ruleType1 messages
+ask the bank to revise ("must ... Please revise"), and ruleType2 messages to "revise or explain" (in
+v301, 2026, 1,039 of the 1,046 ruleType1 edits and 2,408 of the 2,569 ruleType2 edits).  Every edit
+that compares with a prior quarter is ruleType2, which fits the Guidelines' note that a quality edit may
+flag inconsistent data between reporting periods.  Hence ERROR for ruleType1 and WARNING for ruleType2.
 
 Sources of the language: FFIEC publishes the formula linkbases with each Call Report and UBPR taxonomy
 (CDR taxonomy download page), the CDR Interchange Specification, and the UBPR User's Guide (Technical
