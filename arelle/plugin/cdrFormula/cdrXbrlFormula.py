@@ -378,7 +378,7 @@ def formulaLinkbase(edits: list[tuple[str, Node]], concepts: Iterable[ModelConce
                          f'xlink:from="v_{varName}" xlink:to="{to}" complement="false" cover="true"/>\n')
 
     nsDecls = "".join(f'\n  xmlns:{p}="{ns}"' for ns, p in namespaces.items())
-    doc = f'''<?xml version="1.0" encoding="utf-8"?>
+    doc = f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- CDR edits translated to XBRL Formula 1.0 by the Arelle cdrFormula plug-in -->
 <link:linkbase
   xmlns:link="http://www.xbrl.org/2003/linkbase"
@@ -407,6 +407,5 @@ def formulaLinkbase(edits: list[tuple[str, Node]], concepts: Iterable[ModelConce
   <generic:link xlink:type="extended" xlink:role="http://www.xbrl.org/2008/role/link">
 {"".join(parts)}{"".join(assertions)}{"".join(arcs)}  </generic:link>
 </link:linkbase>
-'''
+"""
     return doc, skipped
-

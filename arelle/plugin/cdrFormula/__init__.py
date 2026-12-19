@@ -3,6 +3,8 @@ CDR formula: runs the FFIEC Central Data Repository (CDR) formula linkbase of a 
 against the loaded instance: Call Report edits on a Call Report, and UBPR ratio formulas on a UBPR
 instance (each reported UBPR value is recomputed and compared).
 
+See COPYRIGHT.md for copyright information.
+
 The formula linkbase is discovered with the taxonomy (linkbaseRef role .../2003/role/formulaLinkbaseRef);
 each edit is a formula resource whose select attribute holds a CDR expression, linked from the edit's
 concept by the .../2003/arcrole/concept-formula arc.  Edit messages are labels with roles ruleMessage1
@@ -58,8 +60,6 @@ Sources of the language: FFIEC publishes the formula linkbases with each Call Re
 (CDR taxonomy download page), the CDR Interchange Specification, and the UBPR User's Guide (Technical
 Information).  Where those leave semantics open, this plug-in follows what makes published, accepted
 reports pass (see cdrEvaluator).
-
-See COPYRIGHT.md for copyright information.
 """
 from __future__ import annotations
 

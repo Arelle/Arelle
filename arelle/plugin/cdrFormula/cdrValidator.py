@@ -106,21 +106,22 @@ def loadOtherInstance(modelXbrl: ModelXbrl, path: str, facts: FactSource, entity
     root = etree.parse(path).getroot()
     contexts: dict[str, tuple[str | None, datetime.date]] = {}
     for c in root.iter(f"{{{XBRLI}}}context"):
+        ctxId = c.get("id")
         ident = c.findtext(f"{{{XBRLI}}}entity/{{{XBRLI}}}identifier")
-        end = c.findtext(f"{{{XBRLI}}}period/{{{XBRLI}}}instant") or c.findtext(f"{{{XBRLI}}}period/{{{XBRLI}}}endDate")
-        if end:
-            contexts[c.get("id")] = (ident.strip() if ident else None, datetime.date.fromisoformat(end.strip()[:10]))
+        endText = c.findtext(f"{{{XBRLI}}}period/{{{XBRLI}}}instant") or c.findtext(f"{{{XBRLI}}}period/{{{XBRLI}}}endDate")
+        if ctxId and endText:
+            contexts[ctxId] = (ident.strip() if ident else None, datetime.date.fromisoformat(endText.strip()[:10]))
     usdUnits = {u.get("id") for u in root.iter(f"{{{XBRLI}}}unit")
                 if any((m.text or "").strip().endswith(":USD") for m in u.iter(f"{{{XBRLI}}}measure"))}
-    dates = set()
+    dates: set[datetime.date] = set()
     for elt in root:
         if not isinstance(elt.tag, str):
             continue
         ctxRef = elt.get("contextRef")
-        if ctxRef not in contexts:
+        if ctxRef is None or ctxRef not in contexts:
             continue
-        ident, end = contexts[ctxRef]
-        if entity and ident and ident != entity:
+        factEntity, end = contexts[ctxRef]
+        if entity and factEntity and factEntity != entity:
             continue
         localName = etree.QName(elt).localname
         concepts = modelXbrl.nameConcepts.get(localName)
