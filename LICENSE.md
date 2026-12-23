@@ -74,6 +74,9 @@ Bottle: © Copyright 2009-2022, Marcel Hellkamp
 [License](https://bottlepy.org/docs/dev/)
 
 TkTable: Copyright 1997-2002, Jeffrey Hobbs
+[License](https://github.com/bohagan1/TkTable/blob/HEAD/license.txt)
+
+TkTable Python wrapper: Copyright (c) 2008, Guilherme Polo
 [License](https://github.com/nbro/tktable/blob/master/LICENSE.md)
 
 ## Operations using Database
