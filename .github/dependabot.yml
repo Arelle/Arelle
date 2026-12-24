@@ -43,6 +43,11 @@ updates:
         update-types:
           - minor
           - patch
+      npm-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: nuget
     cooldown:
       default-days: 3
