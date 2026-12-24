@@ -24,6 +24,11 @@ updates:
         update-types:
           - minor
           - patch
+      gha-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: npm
     cooldown:
       default-days: 3
