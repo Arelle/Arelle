@@ -46,7 +46,7 @@ jobs:
           name: ${{ inputs.github_artifact }}
           path: docs/website/public
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: docs/website/public
       - name: Deploy to GitHub Pages
