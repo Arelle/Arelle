@@ -445,13 +445,13 @@ class XPathContext:
                         for op2 in s2:
                             testTypeCompatibility(self, p, op, op1, op2)
                             if op == ">=":
-                                result = op1 >= op2  # type: ignore[operator]
+                                result = op1 >= op2
                             elif op == ">":
-                                result = op1 > op2  # type: ignore[operator]
+                                result = op1 > op2
                             elif op == "<=":
-                                result = op1 <= op2  # type: ignore[operator]
+                                result = op1 <= op2
                             elif op == "<":
-                                result = op1 < op2  # type: ignore[operator]
+                                result = op1 < op2
                             elif op == "=":
                                 result = op1 == op2
                             elif op == "!=":
@@ -526,7 +526,7 @@ class XPathContext:
                         if op == "u+":
                             result = op1
                         elif op == "u-":
-                            result = -op1 # type: ignore[assignment,operator]
+                            result = -op1
                 elif op == "instance":
                     result = False
                     s1 = self.flattenSequence(resultStack.pop()) if len(resultStack) > 0 else []

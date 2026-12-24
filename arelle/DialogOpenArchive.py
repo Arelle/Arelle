@@ -148,7 +148,7 @@ class DialogOpenArchive(Toplevel):
             parent = parent.parent  # type: ignore[attr-defined] # parent is cntlrWinMain
         else:  # parent is a Toplevel dialog
             cntlr = parent.cntlr  # type: ignore[attr-defined]
-        super(DialogOpenArchive, self).__init__(parent)  # type: ignore[arg-type]
+        super(DialogOpenArchive, self).__init__(parent)
         self.parent = parent
         self.showAltViewButton = showAltViewButton
         self.selectFiles = selectFiles
@@ -157,7 +157,7 @@ class DialogOpenArchive(Toplevel):
         dialogY = int(parentGeometry.group(4))  # type: ignore[union-attr]
         self.accepted = False
 
-        self.transient(self.parent)  # type: ignore[call-overload]
+        self.transient(self.parent)  # type: ignore[arg-type]
 
         frame = Frame(self)
 
@@ -493,7 +493,7 @@ class DialogOpenArchive(Toplevel):
                 self.close()
 
     def close(self, event: Event[Any] | None = None) -> None:
-        self.parent.focus_set()  # type: ignore[union-attr]
+        self.parent.focus_set()
         self.destroy()
 
     def showAltView(self, event: Event[Any] | None = None) -> None:

@@ -349,7 +349,7 @@ def checkContext(val: ValidateXbrl, cntx: ModelContext) -> None:
                                     val.modelXbrl.error("enum2ie:RepeatedDimensionSetValue",
                                         _("Dimension value %(dimensionMember)s context %(contextID)s enumeration has non-unique values %(value)s"),
                                         modelObject=element, dimensionMember=element.qname, contextID=cntx.id, value=element.xValue, concept=element.qname)
-                                if any(qnEnum < qnEnums[i] for i, qnEnum in enumerate(qnEnums[1:])):  # type: ignore[index,arg-type]
+                                if any(qnEnum < qnEnums[i] for i, qnEnum in enumerate(qnEnums[1:])):  # type: ignore[index,arg-type,operator]
                                     val.modelXbrl.error("enum2ie:InvalidDimensionSetOrder",
                                         _("Dimension value %(dimensionMember) context %(contextID)s enumeration is not in lexicographical order %(value)s"),
                                         modelObject=element, dimensionMember=element.qname, contextID=cntx.id, value=element.xValue, concept=element.qname)

@@ -349,7 +349,7 @@ def resolveDefinition(
                     _("Closed definition node %(xlinkLabel)s does not contribute at least one structural node"),
                     modelObject=(view.defnMdlTable,defnMdlNode), xlinkLabel=defnMdlNode.xlinkLabel, axis=defnMdlNode.localName)
             nestedDepth = depth + ordDepth
-            cartesianProductNestedArgs = [view, nestedDepth, axis, facts, axisBrkdnRels, iBrkdn]
+            cartesianProductNestedArgs = (view, nestedDepth, axis, facts, axisBrkdnRels, iBrkdn)
             if axis == "x":
                 if ordDepth:
                     if nestedDepth > view.colHdrRows:
@@ -667,12 +667,13 @@ def cartesianProductExpander(
         childStrctMdlNode: StrctMdlNode,
         view: Any,
         depth: int,
-        axis: str,
+        axis: str | None,
         facts: Any,
-        axisBrkdnRels: list[ModelRelationship],
+        axisBrkdnRels: list[ModelRelationship] | None,
         iBrkdn: int | None
     ) -> None:
     if iBrkdn is not None:  # recurse table relationships for cartesian product
+        assert axisBrkdnRels is not None
         for j, axisBrkdnRel in enumerate(axisBrkdnRels[iBrkdn + 1:]):
             brkdnDefnMdlNode = axisBrkdnRel.toModelObject
             if isinstance(brkdnDefnMdlNode, DefnMdlBreakdown):

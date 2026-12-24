@@ -9,6 +9,7 @@ from __future__ import annotations
 from tkinter import Event, Toplevel, font, messagebox, VERTICAL, HORIZONTAL, N, S, E, W
 from tkinter.constants import DISABLED, ACTIVE
 from tkinter.ttk import Treeview, Scrollbar, Frame, Label, Button
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from arelle.plugin_system.entry_point_ref import EntryPointRef
@@ -240,7 +241,7 @@ class DialogPluginManager(Toplevel):
         for previousNode in self.modulesView.get_children(""):
             self.modulesView.delete(previousNode)
 
-        def loadSubtree(parentNode: str, moduleItems: dict[str, Any] | list[Any]) -> None:
+        def loadSubtree(parentNode: str, moduleItems: Iterable[tuple[str, Any]]) -> None:
             for moduleItem in sorted(moduleItems, key=lambda item: item[0]):
                 moduleInfo = moduleItem[1]
                 if parentNode or not moduleInfo.get("isImported"):

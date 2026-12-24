@@ -71,7 +71,7 @@ class ViewConcepts(ViewFile.View):
         # sort by labels
         lbls: defaultdict[str, list[str]] = defaultdict(list)
         for concept in set(self.modelXbrl.qnameConcepts.values()):  # type: ignore[union-attr] # may be twice if unqualified (with and without namespace)
-            lbls[concept.label(preferredLabel=self.labelrole, lang=self.lang)].append(concept.objectId())
+            lbls[concept.label(preferredLabel=self.labelrole, lang=self.lang)].append(concept.objectId())  # type: ignore[index]
             if concept.modelDocument.targetNamespace not in excludedNamespaces:
                 if not hasTypedDomainRef and concept.typedDomainRef:
                     hasTypedDomainRef = True

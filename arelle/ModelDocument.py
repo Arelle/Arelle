@@ -166,7 +166,7 @@ def load(modelXbrl: ModelXbrl, uri: str, base: str | None = None, referringEleme
             if isinstance(modelDocument, Exception):
                 return None
             if modelDocument is not None:
-                return modelDocument
+                return modelDocument  # type: ignore[no-any-return]
         if Path(filepath).suffix == ".csv":
             try:
                 modelDocument = loadCsvTestcase(modelXbrl, normalizedUri)
@@ -194,7 +194,7 @@ def load(modelXbrl: ModelXbrl, uri: str, base: str | None = None, referringEleme
             modelDocument = pluginMethod(modelXbrl, file, mappedUri, filepath)
             if modelDocument is not None:
                 file.close()  # type: ignore[union-attr]
-                return modelDocument
+                return modelDocument  # type: ignore[no-any-return]
         _parser, _parserLookupName, _parserLookupClass = parser(modelXbrl,normalizedUri)
         xmlDocument = etree.parse(file,parser=_parser,base_url=filepath)  # type: ignore[arg-type]
         for error in _parser.error_log:

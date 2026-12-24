@@ -559,7 +559,7 @@ class WebCache:
             for pluginXbrlMethod in self.cntlr.plugins.hooks("WebCache.TransformURL"):
                 url, final = pluginXbrlMethod(self.cntlr, url, base)
                 if final:
-                    return url
+                    return url  # type: ignore[no-any-return]
 
         if url is None:
             return url

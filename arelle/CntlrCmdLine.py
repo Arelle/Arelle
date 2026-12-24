@@ -2211,7 +2211,9 @@ class CntlrCmdLine(Cntlr.Cntlr):
                                 traceback.format_exc()))
             if success:
                 try:
-                    for modelXbrl in [self.modelManager.modelXbrl] + getattr(self.modelManager.modelXbrl, "supplementalModelXbrls", []):
+                    primaryModelXbrl = self.modelManager.modelXbrl
+                    assert primaryModelXbrl is not None
+                    for modelXbrl in [primaryModelXbrl] + getattr(primaryModelXbrl, "supplementalModelXbrls", []):
                         hasFormulae = modelXbrl.hasFormulae
                         isAlreadyValidated = False
                         for pluginXbrlMethod in self.plugins.hooks("ModelDocument.IsValidated"):
@@ -2229,7 +2231,7 @@ class CntlrCmdLine(Cntlr.Cntlr):
                                                         _("validated in %.2f secs"),
                                                         time.time() - startedAt),
                                                         messageCode="info", file=self.entrypointFile)  # type: ignore[arg-type]
-                        if (modelXbrl.modelDocument.type not in ModelDocument.Type.TESTCASETYPES and
+                        if (modelXbrl.modelDocument.type not in ModelDocument.Type.TESTCASETYPES and  # type: ignore[union-attr]
                                 options.formulaAction in ("validate", "run") and  # do nothing here if "none"
                                 not isAlreadyValidated):  # formulas can't run if streaming has validated the instance
                             from arelle import ValidateXbrlDimensions
@@ -2238,8 +2240,8 @@ class CntlrCmdLine(Cntlr.Cntlr):
                             if not options.validate:
                                 ValidateXbrlDimensions.loadDimensionDefaults(modelXbrl)
                             # setup fresh parameters from formula optoins
-                            modelXbrl.parameters = fo.typedParameters(modelXbrl.prefixedNamespaces)
-                            ValidateFormula.validate(modelXbrl, compileOnly=(options.formulaAction != "run"))
+                            modelXbrl.parameters = fo.typedParameters(modelXbrl.prefixedNamespaces)  # type: ignore[union-attr]
+                            ValidateFormula.validate(modelXbrl, compileOnly=(options.formulaAction != "run"))  # type: ignore[arg-type]
                             self.addToLog(format_string(self.modelManager.locale,
                                                         _("formula validation and execution in %.2f secs")
                                                         if options.formulaAction == "run"

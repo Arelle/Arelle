@@ -126,7 +126,7 @@ class LytMdlTable:
                               for lytMdlCell in lytMdlHeader.lytMdlCells))
 
     def numBodyCells(self, axis: str) -> int:
-        return max((sum(lytMdlCell.span  # type: ignore[no-any-return]
+        return max((sum(lytMdlCell.span
                         for lytMdlHdr in lytMdlGrp.lytMdlHeaders
                         for lytMdlCell in lytMdlHdr.lytMdlCells)
                     for lytMdlGrp in getattr(self.lytMdlAxisHeaders(axis), "lytMdlGroups", [])))
@@ -1020,7 +1020,7 @@ class DefnMdlTable(ModelFormulaResource):
                     varQname = tblParamRel.variableQname
                     parameter = tblParamRel.toModelObject
                     if isinstance(parameter, ModelParameter):
-                        self._rendrCntx.inScopeVars[varQname] = xpCtx.inScopeVars.get(parameter.parameterQname)  # type: ignore[index]
+                        self._rendrCntx.inScopeVars[varQname] = xpCtx.inScopeVars.get(parameter.parameterQname)
             else:
                 self._rendrCntx = None
             return self._rendrCntx

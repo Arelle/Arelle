@@ -7,7 +7,7 @@ import codecs
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, BinaryIO, cast
+from typing import Any, BinaryIO, TextIO, cast
 
 import regex
 from lxml import etree
@@ -165,7 +165,7 @@ def rule_fr_nl_1_04(
     sourceFileLines = []
     for doc in modelXbrl.urlDocs.values():
         if doc.type == ModelDocumentType.INSTANCE:
-            with modelXbrl.fileSource.file(doc.filepath)[0] as file:
+            with cast(TextIO, modelXbrl.fileSource.file(doc.filepath)[0]) as file:
                 for i, line in enumerate(file):
                     for match in regex.finditer(pattern, line):
                         decimalValue = None
@@ -375,7 +375,7 @@ def rule_fr_nl_2_06(
             # Because of this ambiguity, and to mirror the context that this validation
             # is designed for (CDATA within a SOAP request), it's preferable to check
             # the text as close as possible to its original form.
-            with modelXbrl.fileSource.file(doc.filepath)[0] as file:
+            with cast(TextIO, modelXbrl.fileSource.file(doc.filepath)[0]) as file:
                 for i, line in enumerate(file):
                     for __ in regex.finditer(pattern, line):
                         sourceFileLines.append((doc.filepath, i + 1))

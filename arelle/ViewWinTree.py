@@ -371,7 +371,7 @@ class ViewTree:
                 PhotoImage(),
             )
         for col in ("#0",) + (self.treeView["columns"] or ()):
-            self.treeView.heading(col, command=lambda c=col: self.sortColumn(c))  # type: ignore[misc]
+            self.treeView.heading(col, command=lambda c=col: self.sortColumn(c))
         if not startUnsorted:
             self.treeView.heading(initialSortCol, image=self.sortImages[not initialSortDirForward])
 
