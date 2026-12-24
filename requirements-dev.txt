@@ -1,18 +1,18 @@
-ruff==0.17.7
+ruff==0.17.8
 
-mypy==2.4.1
+mypy==2.5.0
 
 types-boto3[s3]==1.44.23
-types-jsonschema==4.26.0.20261006
+types-jsonschema==4.26.0.20261220
 types-lxml==2026.2.16
-types-openpyxl==3.1.5.20261204
-types-PyMySQL==1.2.4.20261204
-types-python-dateutil==2.9.0.20261122
-types-pytz==2026.6.0.20261206
-types-pywin32==312.0.0.20261202
-types-regex==2026.12.8.20261209
+types-openpyxl==3.1.5.20261220
+types-PyMySQL==1.2.4.20261216
+types-python-dateutil==2.9.0.20261218
+types-pytz==2026.6.0.20261217
+types-pywin32==312.0.0.20261221
+types-regex==2026.12.10.20261216
 types-requests==2.33.0.20261030
-types-simplejson==4.3.0.20261112
+types-simplejson==4.3.0.20261217
 types-ujson==5.10.0.20250822
 types-waitress==3.0.1.20261202
 typing-extensions==4.16.0

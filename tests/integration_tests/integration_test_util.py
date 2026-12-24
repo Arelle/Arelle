@@ -170,7 +170,7 @@ def get_test_data(
         model_document = cntlr.modelManager.modelXbrl.modelDocument  # type: ignore[union-attr]
         test_cases: list[ModelDocument] = []
         if strict_testcase_index and model_document.type == ModelDocumentType.TESTCASESINDEX:  # type: ignore[union-attr]
-            model_errors = sorted(cntlr.modelManager.modelXbrl.errors)  # type: ignore[union-attr]
+            model_errors = sorted(cntlr.modelManager.modelXbrl.errors)  # type: ignore[union-attr,type-var]
             assert "IOerror" not in model_errors, f'One or more testcases referenced by testcases index "{model_document.filepath}" were not found.'  # type: ignore[union-attr]
         collect_test_data(
             cntlr=cntlr,

@@ -7,7 +7,7 @@ import os
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TextIO, cast
 
 import regex
 
@@ -1139,7 +1139,7 @@ def rule_EC5003E(
     for filepath in filepaths:
         if filepath.suffix not in HTML_EXTENSIONS:
             continue
-        file = fileSource.file(str(filepath))[0]
+        file = cast(TextIO, fileSource.file(str(filepath))[0])
         with file as f:
             for lineNumber, line in enumerate(f, start=1):
                 illegalChars = findProhibitedCharacters(line, illegalCharactersPattern)

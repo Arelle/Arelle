@@ -222,6 +222,7 @@ def isEsefExcludedInstance(val: ValidateXbrl) -> bool:
     if val.authParam["ixTargetUsage"] != "allowed":
         return False
     primary = val.modelXbrl.modelManager.modelXbrl
+    assert primary is not None
     allModels = [primary] + getattr(primary, "supplementalModelXbrls", [])
     allOtherModels = [m for m in allModels if m is not val.modelXbrl]
     return any(hasEsefTaxonomy(m) for m in allOtherModels)

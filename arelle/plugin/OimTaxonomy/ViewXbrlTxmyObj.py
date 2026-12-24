@@ -92,7 +92,7 @@ def viewXbrlTxmyObj(
     view.menuAddLangs()
 
     view.menuAddLabelRoles(usedLabelroles=
-        [("1Name",XbrlConst.conceptNameLabelRole),
+        [("1Name",XbrlConst.conceptNameLabelRole),  # type: ignore[arg-type]
          ("2Standard Label", qnStdLabel)] +
         [(f"3{t}", t) for t in sorted(xbrlDts.labelTypes) if t != qnStdLabel])
     view.menuAddNameStyle()

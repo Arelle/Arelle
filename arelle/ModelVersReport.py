@@ -950,7 +950,7 @@ class ModelVersReport(ModelDocument.ModelDocument):
             fromTgtConcept = fromRel.toModelObject
             toTgtQname = self.toDTSqname(fromTgtConcept.qname) if fromTgtConcept is not None else None
             toRel = toRels[i] if i < len(toRels) else None
-            if toRel is not None and isinstance(toRel.toModelObject, ModelConcept) and toRel.toModelObject.qname == toTgtQname:
+            if fromTgtConcept is not None and toRel is not None and isinstance(toRel.toModelObject, ModelConcept) and toRel.toModelObject.qname == toTgtQname:
                 toTgtConcept = toRel.toModelObject
                 fromRelAttrs = XbrlUtil.attributes(self.modelXbrl, fromRel.arcElement,
                      exclusions=relationshipSetArcAttributesExclusion)
@@ -966,8 +966,7 @@ class ModelVersReport(ModelDocument.ModelDocument):
             else:
                 diffs.append((fromRel, None, set(), set()))
         for i, toRel in enumerate(toRels):
-            toTgtConcept = toRel.toModelObject
-            fromTgtQname = self.fromDTSqname(toTgtConcept.qname) if isinstance(toRel.toModelObject, ModelConcept) else None
+            fromTgtQname = self.fromDTSqname(toRel.toModelObject.qname) if isinstance(toRel.toModelObject, ModelConcept) else None
             fromRel = fromRels[i] if i < len(fromRels) else None
             if fromRel is None or not isinstance(fromRel.toModelObject, ModelConcept) or fromRel.toModelObject.qname != fromTgtQname:
                 diffs.append((None, toRel, set(), set()))

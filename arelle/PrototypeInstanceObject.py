@@ -78,7 +78,7 @@ class FactPrototype:  # behaves like a fact for dimensional validity testing
         dims = self.context.qnameDims  # type: ignore[union-attr]
         return (("concept", str(self.qname) if self.concept is not None else "not specified"),
                 ("dimensions", "({0})".format(len(dims)),
-                  tuple(dimVal.propertyView if dimVal is not None else (str(dim.qname), "None")
+                  tuple(dimVal.propertyView
                         for dim, dimVal in sorted(dims.items(), key=lambda i:i[0])
                         if hasattr(dimVal, "propertyView")))
                   if dims else (),
@@ -282,14 +282,14 @@ class UnitPrototype:  # behaves like a context
                 for unitAttribute in ("measures", "hash", "isSingleMeasure", "isDivide"):
                     setattr(self, unitAttribute, getattr(aspectValue, unitAttribute, None))
             elif aspect == Aspect.MULTIPLY_BY:
-                measuresList = tuple(sorted(aspectValue))  # type: ignore[arg-type]
+                measuresList = tuple(sorted(aspectValue))  # type: ignore[arg-type,type-var]
                 if not self.measures:
                     self.measures = (measuresList, ())
                 else:
                     self.measures = (measuresList, self.measures[1])
                 self.hash = hash(self.measures)
             elif aspect == Aspect.DIVIDE_BY:
-                measuresList = tuple(sorted(aspectValue))  # type: ignore[arg-type]
+                measuresList = tuple(sorted(aspectValue))  # type: ignore[arg-type,type-var]
                 if not self.measures:
                     self.measures = ((), measuresList)
                     self.hash = hash(self.measures)

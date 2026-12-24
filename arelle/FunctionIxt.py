@@ -416,7 +416,7 @@ def canonicalNumber(n: str) -> str | None:
     m = numCanonicalizationPattern.match(n)
     if m:
         return (m.group(1) or "0") + (m.group(4) or "")
-    return m
+    return None
 
 # transforms
 

@@ -12,6 +12,11 @@ updates:
         update-types:
           - minor
           - patch
+      docker-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: github-actions
     directories:
       - "**/*"
@@ -24,6 +29,11 @@ updates:
         update-types:
           - minor
           - patch
+      gha-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: npm
     cooldown:
       default-days: 3
@@ -38,6 +48,11 @@ updates:
         update-types:
           - minor
           - patch
+      npm-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: nuget
     cooldown:
       default-days: 3
@@ -52,6 +67,11 @@ updates:
         update-types:
           - minor
           - patch
+      dotnet-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: pip
     cooldown:
       default-days: 3
