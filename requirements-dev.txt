@@ -2,7 +2,7 @@ ruff==0.17.8
 
 mypy==2.5.0
 
-types-boto3[s3]==1.44.23
+types-boto3[s3]==1.45.5
 types-jsonschema==4.26.0.20261220
 types-lxml==2026.2.16
 types-openpyxl==3.1.5.20261220
