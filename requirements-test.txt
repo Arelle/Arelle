@@ -1,4 +1,4 @@
-boto3==1.44.23
+boto3==1.45.5
 packaging==26.4
 pytest==9.2.0
 pytest-xdist==3.9.0
