@@ -12,6 +12,11 @@ updates:
         update-types:
           - minor
           - patch
+      docker-major-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - major
   - package-ecosystem: github-actions
     directories:
       - "**/*"
